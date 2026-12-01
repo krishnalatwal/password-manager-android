@@ -7,36 +7,40 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.krishna.vault.presentation.screens.AddEditCredentialScreen
+import com.krishna.vault.presentation.screens.AddTotpScreen
 import com.krishna.vault.presentation.screens.CredentialDetailScreen
-import com.krishna.vault.presentation.screens.GeneratorScreen
-import com.krishna.vault.presentation.screens.SettingsScreen
+import com.krishna.vault.presentation.screens.MainScreen
+import com.krishna.vault.presentation.screens.QrScannerScreen
 import com.krishna.vault.presentation.screens.UnlockScreen
-import com.krishna.vault.presentation.screens.VaultHomeScreen
 
 object Routes {
     const val UNLOCK = "unlock"
-    const val VAULT = "vault"
+    const val MAIN = "main"
     const val DETAIL = "detail/{id}"
     const val ADD_EDIT = "add_edit?id={id}"
-    const val GENERATOR = "generator"
-    const val SETTINGS = "settings"
+    const val ADD_TOTP = "add_totp"
+    const val SCAN_QR = "scan_qr"
     fun detail(id: Long) = "detail/$id"
     fun addEdit(id: Long? = null) = if (id == null) "add_edit?id=0" else "add_edit?id=$id"
 }
 
+/**
+ * Bottom navigation (after unlock): Passwords | Codes | Generator | Settings.
+ * Detail / Add / Add-TOTP / QR scanner are pushed on top of the shell.
+ */
 @Composable
 fun VaultNavGraph() {
     val nav = rememberNavController()
     NavHost(navController = nav, startDestination = Routes.UNLOCK) {
         composable(Routes.UNLOCK) {
-            UnlockScreen(onUnlocked = { nav.navigate(Routes.VAULT) { popUpTo(Routes.UNLOCK) { inclusive = true } } })
+            UnlockScreen(onUnlocked = { nav.navigate(Routes.MAIN) { popUpTo(Routes.UNLOCK) { inclusive = true } } })
         }
-        composable(Routes.VAULT) {
-            VaultHomeScreen(
+        composable(Routes.MAIN) {
+            MainScreen(
                 onOpen = { id -> nav.navigate(Routes.detail(id)) },
                 onAdd = { nav.navigate(Routes.addEdit()) },
-                onGenerator = { nav.navigate(Routes.GENERATOR) },
-                onSettings = { nav.navigate(Routes.SETTINGS) },
+                onAddTotp = { nav.navigate(Routes.ADD_TOTP) },
+                onScanQr = { nav.navigate(Routes.SCAN_QR) },
             )
         }
         composable(Routes.DETAIL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
@@ -53,7 +57,11 @@ fun VaultNavGraph() {
                 onBack = { nav.popBackStack() },
             )
         }
-        composable(Routes.GENERATOR) { GeneratorScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.ADD_TOTP) {
+            AddTotpScreen(onBack = { nav.popBackStack() }, onScanQr = { nav.navigate(Routes.SCAN_QR) })
+        }
+        composable(Routes.SCAN_QR) {
+            QrScannerScreen(onDone = { nav.popBackStack() }, onManualEntry = { nav.navigate(Routes.ADD_TOTP) })
+        }
     }
 }

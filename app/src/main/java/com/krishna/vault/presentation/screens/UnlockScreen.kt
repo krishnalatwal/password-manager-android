@@ -1,6 +1,5 @@
 package com.krishna.vault.presentation.screens
 
-import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -38,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.krishna.vault.core.security.BiometricHelper
 import com.krishna.vault.presentation.vault.UnlockViewModel
 
+/** Plain unlock screen: grey lock icon, title, password field, one button. */
 @Composable
 fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewModel()) {
     var password by remember { mutableStateOf("") }
@@ -47,8 +46,8 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
 
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Text("Vault", style = MaterialTheme.typography.headlineLarge)
         Text(
@@ -81,6 +80,7 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
         }
         Text("Biometrics only unlock — your master password is still required after a restart.",
             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 24.dp))
     }
 }

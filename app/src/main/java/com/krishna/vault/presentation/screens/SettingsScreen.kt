@@ -10,6 +10,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,34 +25,35 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.krishna.vault.presentation.vault.VaultViewModel
 
-data class SettingsState(
-    val autoLockMinutes: Int = 5,
-    val clipboardClearSeconds: Int = 30,
-    val biometricUnlock: Boolean = true,
-)
-
-/**
- * Settings are intentionally simple in the starter: theme, auto-lock
- * timeout and clipboard clear are shown as text with the values that
- * the rest of the app honours. Persisting them in DataStore and wiring
- * the auto-lock timer is a documented next step in the README.
- */
+/** Settings as a tab: no back button when onBack is null. Plain text rows. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, viewModel: VaultViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    viewModel: VaultViewModel = hiltViewModel(),
+) {
     var confirmClear by remember { mutableStateOf(false) }
-    Scaffold(topBar = {
+    Scaffold(modifier = modifier, topBar = {
         TopAppBar(title = { Text("Settings") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } })
+            navigationIcon = {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
+            })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Appearance", style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Theme: System / Light / Dark — switch in the full implementation via VaultTheme.")
+            Text("Security", style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Auto-lock: 5 minutes (default). The vault locks when the app goes to background.")
-            Text("Clipboard: auto-clears 30 seconds after copying a password.")
+            Text("Clipboard: auto-clears 30 seconds after copying a password or code.")
             Text("Biometric unlock: on (if your device supports it).")
-            TextButton(onClick = { confirmClear = true }) { Text("Clear all demo data") }
-            Text("Security: your vault is encrypted with SQLCipher; the key lives in the Android Keystore via EncryptedSharedPreferences. See README > Security.")
+            TextButton(onClick = { confirmClear = true }) { Text("Clear all vault data") }
+            Text("Your vault is encrypted with SQLCipher; the key lives in the Android Keystore via EncryptedSharedPreferences. See README > Security.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (confirmClear) {
@@ -59,6 +61,6 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: VaultViewModel = hiltViewModel
             confirmButton = { TextButton(onClick = { viewModel.clearDemoData(); confirmClear = false }) { Text("Clear") } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
             title = { Text("Clear all vault data?") },
-            text = { Text("This deletes every credential in the vault. This cannot be undone.") })
+            text = { Text("This deletes every credential and verification code in the vault. This cannot be undone.") })
     }
 }

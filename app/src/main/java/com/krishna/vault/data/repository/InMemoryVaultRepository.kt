@@ -39,7 +39,7 @@ class InMemoryVaultRepository(initial: List<VaultItem> = demoItems) : VaultRepos
     companion object {
         /** DEMO DATA ONLY — fake credentials, never real passwords. */
         val demoItems = listOf(
-            VaultItem(1, "GitHub (demo)", "demo@krishna.dev", "DemoPass123!", "github.com", category = Category.LOGIN, isFavourite = true),
+            VaultItem(1, "GitHub (demo)", "demo@krishna.dev", "DemoPass123!", "github.com", category = Category.LOGIN, isFavourite = true, totpSecret = "JBSWY3DPEHPK3PXP", totpIssuer = "GitHub"),
             VaultItem(2, "Gmail (demo)", "demo@krishna.dev", "weak", "mail.google.com", category = Category.LOGIN),
             VaultItem(3, "HDFC Debit Card (demo)", "Krishna Latwal", "4111 1111 1111 1111", "hdfcbank.com", category = Category.CARD),
             VaultItem(4, "Wi-Fi — Home (demo)", "HomeWiFi", "HomeWiFi-2024!", "", category = Category.SECURE_NOTE),

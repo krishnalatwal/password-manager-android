@@ -15,6 +15,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -32,20 +33,27 @@ import com.krishna.vault.core.util.ClipboardHelper
 import com.krishna.vault.presentation.components.StrengthMeter
 import com.krishna.vault.presentation.vault.GeneratorViewModel
 
+/** Generator as a tab: no back button when onBack is null. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GeneratorScreen(onBack: () -> Unit, viewModel: GeneratorViewModel = hiltViewModel()) {
+fun GeneratorScreen(
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    viewModel: GeneratorViewModel = hiltViewModel(),
+) {
     val password by viewModel.password.collectAsState()
     val options by viewModel.options.collectAsState()
     val context = LocalContext.current
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Password generator") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } },
+    Scaffold(modifier = modifier, topBar = {
+        TopAppBar(title = { Text("Generator") },
+            navigationIcon = {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
+            },
             actions = { IconButton(onClick = viewModel::regenerate) { Icon(Icons.Default.Refresh, null) } })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(password, style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+            Text(password, style = MaterialTheme.typography.headlineSmall)
             StrengthMeter(viewModel.strength)
             Button(onClick = { ClipboardHelper.copyAndAutoClear(context, "Generated password", password) },
                 modifier = Modifier.fillMaxWidth()) {
@@ -70,7 +78,8 @@ fun GeneratorScreen(onBack: () -> Unit, viewModel: GeneratorViewModel = hiltView
                 }
             }
             Text("Generated with SecureRandom on-device. Nothing is sent to a server.",
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

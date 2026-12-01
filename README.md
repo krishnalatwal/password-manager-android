@@ -1,6 +1,7 @@
-# Vault — Secure Password Manager (Android Native)
+# Vault — Password Manager + Authenticator (Android Native)
 
-A clean, trustworthy password manager for Krishna's GitHub portfolio.
+A simple password manager and authenticator in one app, inspired by
+iOS Passwords and Google Authenticator. For Krishna's GitHub portfolio.
 Project 3 of 3 (2 Flutter apps + 1 Android native).
 
 Built with **Kotlin + Jetpack Compose + MVVM + Hilt + Room**, using
@@ -9,24 +10,52 @@ No real passwords or keys are in this codebase — the demo vault
 contains clearly-marked fake entries only.
 
 > Screenshots: add yours here after your first run
-> (e.g. `docs/screenshots/unlock.png`, `docs/screenshots/vault.png`,
+> (e.g. `docs/screenshots/passwords.png`, `docs/screenshots/codes.png`,
 > `docs/screenshots/generator.png`).
 >
-> ![Unlock](docs/screenshots/unlock.png)
-> ![Vault](docs/screenshots/vault.png)
+> ![Passwords](docs/screenshots/passwords.png)
+> ![Authenticator codes](docs/screenshots/codes.png)
 > ![Generator](docs/screenshots/generator.png)
+
+## What it is
+
+One app, two jobs:
+
+- **Passwords (iOS Passwords style):** simple categories — All Items,
+  Passkeys, Codes, Logins, Cards, Notes — with search, favourites,
+  and clean list rows. No clutter.
+- **Authenticator (Google Authenticator style):** live 6-digit TOTP
+  codes with a countdown, tap to copy. Add accounts by scanning a QR
+  code or entering the setup key manually. A vault item can also have
+  a TOTP secret attached.
+
+Bottom navigation: Passwords | Codes | Generator | Settings.
+
+## Design — simple, like Google Authenticator
+
+No fancy colours or backgrounds. Plain white in light mode, plain
+dark grey in dark mode, dark text, light grey dividers, lots of white
+space. One subtle blue (`#1A73E8`) only for buttons, links, and the
+selected tab. Codes are large and readable, grouped as `123 456`.
+
+The old deep-blue theme was removed in v0.2.
 
 ## Features
 
 - **Unlock** — master password / PIN setup on first run, BiometricPrompt
   (fingerprint / face) unlock afterwards; biometrics only *unlock*,
   the master password is still required after a restart
-- **Vault Home** — search, favourites, categories (Login / Card / Secure Note),
-  weak- and reused-password warnings (local check only)
+- **Passwords** — search, favourites, categories (All Items / Passkeys /
+  Codes / Logins / Cards / Notes), weak- and reused-password warnings
+  (local check only)
+- **Authenticator** — TOTP codes (RFC 6238, HMAC-SHA1/SHA-256/SHA-512,
+  Base32 secrets, 30-second period, 6 digits), countdown, tap-to-copy
+  with auto-clear, add by QR scan (CameraX + ML Kit barcode scanning)
+  or manual `otpauth://` entry
 - **Credential Detail** — show/hide password, copy-to-clipboard with
   30-second auto-clear, edit, delete (with confirmation)
 - **Add / Edit Credential** — title, username, URL, notes, category,
-  live password-strength meter
+  live password-strength meter, optional TOTP secret
 - **Password Generator** — SecureRandom, length 8–64, upper/lower/digits/
   symbols, ambiguous characters excluded, strength meter, copy with auto-clear
 - **Settings** — theme (System / Light / Dark), auto-lock timeout,
@@ -45,6 +74,8 @@ contains clearly-marked fake entries only.
 | Local DB | Room 2.6.1, opened through SQLCipher 4.5.4 |
 | Secrets | AndroidX Security Crypto (EncryptedSharedPreferences, Keystore-backed) |
 | Biometrics | BiometricPrompt (BIOMETRIC_STRONG + DEVICE_CREDENTIAL) |
+| Camera / QR | CameraX 1.3.4, ML Kit Barcode Scanning 17.3.0 |
+| TOTP | RFC 6238 in `core/security/Totp.kt`, no external TOTP library |
 | Tests | JUnit 4, kotlinx-coroutines-test, Room in-memory DAO test |
 
 ## Security design — read this before trusting the app
@@ -56,7 +87,8 @@ contains clearly-marked fake entries only.
    (AES256_GCM, key in the Android Keystore).
 2. Room opens `vault.db` through SQLCipher's `SupportFactory` using
    that passphrase (`CryptoManager.supportFactory()`), so the database
-   file on disk is encrypted at rest.
+   file on disk is encrypted at rest. TOTP secrets are stored in the
+   same encrypted database — never in plain text.
 3. The master password is **never stored**. Only a salted SHA-256 hash
    is kept, to verify unlock attempts.
 
@@ -73,6 +105,10 @@ contains clearly-marked fake entries only.
 - The health check is local only: it flags weak / reused passwords.
   It does **not** check real breach databases (that needs a
   k-anonymity HIBP lookup, so the password never leaves the device).
+- TOTP needs real-device testing: verify codes against Google, GitHub,
+  and Microsoft logins, and check behaviour when the device clock is
+  off. There is no encrypted backup/export yet — if you lose the phone,
+  you lose the 2FA codes.
 - No security audit has been done. Do not store real credentials in
   this starter until the items above are addressed and it has been
   tested on a real device.
@@ -83,24 +119,31 @@ contains clearly-marked fake entries only.
 app/src/main/java/com/krishna/vault/
 ├── VaultApplication.kt, MainActivity.kt
 ├── core/
-│   ├── security/  CryptoManager, BiometricHelper, PasswordGenerator, PasswordStrength
-│   ├── theme/     Color, Theme (dark-first, deep blue)
+│   ├── security/  CryptoManager, BiometricHelper, PasswordGenerator,
+│   │              PasswordStrength, Totp (RFC 6238, Base32, otpauth parsing)
+│   ├── theme/     Color, Theme (simple white / dark grey, one blue accent)
 │   └── util/      ClipboardHelper (copy + auto-clear)
 ├── data/
-│   ├── model/     VaultItem, Category, HealthStatus
-│   ├── local/     VaultDatabase (SQLCipher), VaultDao, VaultItemEntity
-│   ├── repository/ RoomVaultRepository, InMemoryVaultRepository (tests/demo)
+│   ├── model/     VaultItem, TotpAccount, Category, HealthStatus
+│   ├── local/     VaultDatabase (SQLCipher), VaultDao, TotpDao,
+│   │              VaultItemEntity, TotpAccountEntity
+│   ├── repository/ RoomVaultRepository, RoomTotpRepository,
+│   │              InMemoryVaultRepository, InMemoryTotpRepository
 │   └── autofill/  VaultAutofillService (STUB — see above)
 ├── domain/
-│   ├── repository/ VaultRepository (interface)
+│   ├── repository/ VaultRepository, TotpRepository (interfaces)
 │   └── usecase/   PasswordHealthUseCase
 ├── di/            AppModule (Hilt)
 └── presentation/
-    ├── navigation/ NavGraph
-    ├── vault/     VaultViewModel, UnlockViewModel, GeneratorViewModel, DetailViewModel
-    ├── screens/   Unlock, VaultHome, CredentialDetail, AddEditCredential, Generator, Settings
+    ├── navigation/ NavGraph, MainScreen (Passwords | Codes | Generator | Settings)
+    ├── vault/     VaultViewModel, UnlockViewModel, GeneratorViewModel,
+    │              DetailViewModel, TotpViewModel
+    ├── screens/   Unlock, VaultHome, CredentialDetail, AddEditCredential,
+    │              AuthenticatorScreen, AddTotpScreen, QrScannerScreen,
+    │              Generator, Settings
     └── components/ StrengthMeter, SectionTitle
-app/src/test/       PasswordGeneratorTest, PasswordStrengthTest, VaultRepositoryTest
+app/src/test/       PasswordGeneratorTest, PasswordStrengthTest,
+                    VaultRepositoryTest, TotpTest (RFC 6238 vectors)
 app/src/androidTest/ VaultDaoTest (instrumented — needs a device/emulator)
 ```
 
@@ -110,7 +153,7 @@ Prerequisites: Android Studio Hedgehog or newer, JDK 17, Android SDK 34.
 
 ```bash
 # 1. Open this folder in Android Studio (File > Open)
-# 2. Let Gradle sync (first sync downloads AGP 8.5.2, Kotlin 2.0.20, Hilt, Room, SQLCipher)
+# 2. Let Gradle sync (first sync downloads AGP 8.5.2, Kotlin 2.0.20, Hilt, Room, SQLCipher, CameraX, ML Kit)
 # 3. Create an emulator (API 34) or connect a physical device
 # 4. Run > Run 'app'
 ```
@@ -137,5 +180,6 @@ import, or run `gradle wrapper` with a local Gradle install.
 2. CharArray password handling + zeroing on lock
 3. DataStore-persisted Settings + auto-lock on background
 4. Real Autofill service (unlock-first, then fill) — device-tested
-5. HIBP k-anonymity breach check (password never leaves the device)
-6. Export / import (encrypted backup), and a security audit
+5. Encrypted backup / export for TOTP accounts
+6. HIBP k-anonymity breach check (password never leaves the device)
+7. Security audit

@@ -15,11 +15,13 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,16 +41,28 @@ fun AddEditCredentialScreen(
     id: Long, onSaved: () -> Unit, onBack: () -> Unit,
     viewModel: VaultViewModel = hiltViewModel(),
 ) {
-    // Starter note: editing loads from the repository in the full
-    // implementation (DetailViewModel). Here the form starts blank for
-    // a new entry; pass id != 0 to pre-fill in the next iteration.
     var title by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(Category.LOGIN) }
+    var totpSecret by remember { mutableStateOf("") }
+    var totpIssuer by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+
+    // Pre-fill when editing an existing entry (fixes the old blank-form bug).
+    LaunchedEffect(id) {
+        if (id != 0L && !loaded) {
+            viewModel.getById(id)?.let {
+                title = it.title; username = it.username; password = it.password
+                url = it.url; notes = it.notes; category = it.category
+                totpSecret = it.totpSecret; totpIssuer = it.totpIssuer
+            }
+            loaded = true
+        }
+    }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(if (id == 0L) "Add credential" else "Edit credential") },
@@ -72,10 +86,20 @@ fun AddEditCredentialScreen(
                     }
                 }
             }
+            Text("Verification code (optional)", style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(totpIssuer, { totpIssuer = it }, label = { Text("Service (e.g. GitHub)") },
+                modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(totpSecret, { totpSecret = it }, label = { Text("TOTP secret key (optional)") },
+                modifier = Modifier.fillMaxWidth())
+            Text("If you paste the 2FA secret here, this login also shows a live code on its detail screen and in Codes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(
                 onClick = {
                     viewModel.saveItem(VaultItem(id = id, title = title, username = username,
-                        password = password, url = url, notes = notes, category = category))
+                        password = password, url = url, notes = notes, category = category,
+                        totpSecret = totpSecret.trim(), totpIssuer = totpIssuer.trim()))
                     onSaved()
                 },
                 enabled = title.isNotBlank() && password.isNotBlank(),

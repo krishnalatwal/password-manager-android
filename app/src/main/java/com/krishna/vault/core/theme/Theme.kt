@@ -5,29 +5,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
-private val DarkColors = darkColorScheme(
+// Light mode is the default look: plain white background, dark-grey text,
+// light-grey dividers. Dark mode is plain near-black. No coloured surfaces.
+private val LightColors = lightColorScheme(
     primary = AccentBlue,
-    secondary = AccentTeal,
-    tertiary = AccentTeal,
-    background = SurfaceDark,
-    surface = SurfaceDarkElevated,
-    onBackground = androidx.compose.ui.graphics.Color(0xFFF1F5F9),
-    onSurface = androidx.compose.ui.graphics.Color(0xFFF1F5F9),
+    onPrimary = Color.White,
+    secondary = AccentBlue,
+    background = BackgroundLight,
+    surface = SurfaceLight,
+    surfaceVariant = Color(0xFFF8F9FA),
+    onBackground = TextPrimaryLight,
+    onSurface = TextPrimaryLight,
+    onSurfaceVariant = TextSecondaryLight,
+    outlineVariant = DividerLight,
     error = DangerRed,
 )
-private val LightColors = lightColorScheme(
-    primary = DeepBlue,
-    secondary = AccentBlue,
-    tertiary = AccentTeal,
-    background = androidx.compose.ui.graphics.Color(0xFFF8FAFC),
-    surface = androidx.compose.ui.graphics.Color.White,
-    error = DangerRed,
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF8AB4F8),
+    onPrimary = Color(0xFF202124),
+    secondary = Color(0xFF8AB4F8),
+    background = BackgroundDark,
+    surface = SurfaceDark,
+    surfaceVariant = Color(0xFF202124),
+    onBackground = TextPrimaryDark,
+    onSurface = TextPrimaryDark,
+    onSurfaceVariant = TextSecondaryDark,
+    outlineVariant = DividerDark,
+    error = Color(0xFFF28B82),
 )
 
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
-/** Dark-first: SYSTEM follows the device, which most users keep dark. */
+/** Light-first: SYSTEM follows the device. */
 @Composable
 fun VaultTheme(theme: AppTheme = AppTheme.SYSTEM, content: @Composable () -> Unit) {
     val dark = when (theme) {

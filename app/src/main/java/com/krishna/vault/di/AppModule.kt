@@ -2,10 +2,14 @@ package com.krishna.vault.di
 
 import android.content.Context
 import com.krishna.vault.core.security.CryptoManager
+import com.krishna.vault.data.local.TotpDao
 import com.krishna.vault.data.local.VaultDao
 import com.krishna.vault.data.local.VaultDatabase
+import com.krishna.vault.data.repository.InMemoryTotpRepository
 import com.krishna.vault.data.repository.InMemoryVaultRepository
+import com.krishna.vault.data.repository.RoomTotpRepository
 import com.krishna.vault.data.repository.RoomVaultRepository
+import com.krishna.vault.domain.repository.TotpRepository
 import com.krishna.vault.domain.repository.VaultRepository
 import dagger.Module
 import dagger.Provides
@@ -38,6 +42,16 @@ object AppModule {
 
     @Provides @Singleton
     fun provideRepository(dao: VaultDao): VaultRepository = RoomVaultRepository(dao)
+
+    @Provides @Singleton
+    fun provideTotpDao(db: VaultDatabase): TotpDao = db.totpDao()
+
+    @Provides @Singleton
+    fun provideTotpRepository(dao: TotpDao): TotpRepository = RoomTotpRepository(dao)
+
+    /** Test / demo helper — not used by the app graph. */
+    @Provides @Singleton
+    fun provideDemoTotpRepository(): InMemoryTotpRepository = InMemoryTotpRepository()
 
     /** Test / demo helper — not used by the app graph. */
     @Provides @Singleton
