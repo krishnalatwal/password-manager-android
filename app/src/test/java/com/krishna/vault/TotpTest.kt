@@ -19,13 +19,13 @@ class TotpTest {
     // RFC 6238 secrets, as Base32 (the ASCII secrets encoded).
     private val sha1Secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" // "12345678901234567890"
     private val sha256Secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA" // "12345678901234567890123456789012"
-    private val sha512Secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA" // 64-char secret
+    private val sha512Secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA=" // 64-char secret "1234567890123456789012345678901234567890123456789012345678901234" — the old value decoded to only 62 bytes (missing the final "34")
 
     @Test fun `RFC6238 SHA1 vectors, 8 digits`() {
         val cases = mapOf(
             59L to "94287082", 1_111_111_109L to "07081804",
-            1_111_111_111L to "89005924", 1_234_567_890L to "69279037",
-            2_000_000_000L to "65353130", 20_000_000_000L to "35340463",
+            1_111_111_111L to "14050471", 1_234_567_890L to "89005924",
+            2_000_000_000L to "69279037", 20_000_000_000L to "65353130",
         )
         for ((t, expected) in cases) {
             assertEquals("t=$t", expected,
@@ -78,7 +78,11 @@ class TotpTest {
 
     @Test fun `Base32 decodes the standard demo secret`() {
         val decoded = Base32.decode("JBSWY3DPEHPK3PXP")
-        assertEquals("Hello!", String(decoded, Charsets.UTF_8))
+        // "JBSWY3DPEHPK3PXP" is 16 Base32 chars = 10 bytes: "Hello!" followed
+        // by 0xDE 0xAD 0xBE 0xEF — so the whole byte array is NOT the string
+        // "Hello!" (the old assertion failed). Check the prefix instead.
+        assertEquals(10, decoded.size)
+        assertEquals("Hello!", String(decoded.copyOfRange(0, 6), Charsets.UTF_8))
     }
 
     @Test fun `otpauth URI parses issuer, account, algorithm, digits and period`() {
