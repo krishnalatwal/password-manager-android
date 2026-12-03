@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,10 +73,13 @@ fun VaultHomeScreen(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 .padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VaultCategoryFilter.entries.forEach { filter ->
-                    AssistChip(
+                    // FilterChip, not AssistChip: only FilterChip has a
+                    // `selected` parameter — AssistChip with `selected`
+                    // does not compile in Material 3.
+                    FilterChip(
+                        selected = state.category == filter,
                         onClick = { viewModel.setCategory(filter) },
                         label = { Text(filter.label) },
-                        selected = state.category == filter,
                     )
                 }
             }

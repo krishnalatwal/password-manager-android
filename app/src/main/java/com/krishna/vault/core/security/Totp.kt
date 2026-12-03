@@ -106,7 +106,7 @@ object OtpAuthParser {
         }
         val digits = params["digits"]?.toIntOrNull()?.takeIf { it in 6..8 } ?: 6
         val period = params["period"]?.toLongOrNull()?.takeIf { it > 0 } ?: 30
-        return OtpAuth(issuer = issuer, account = account, secret = secret,
+        return OtpAuth(issuer = issuer, account = labelAccount, secret = secret,
             algorithm = algorithm, digits = digits, period = period)
     }
 }
