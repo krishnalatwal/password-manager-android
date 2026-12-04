@@ -17,6 +17,13 @@
         android:theme="@style/Theme.Vault"
         tools:targetApi="31">
 
+        <!-- ML Kit unbundled barcode model: download it at install time so
+             the QR scanner works on first use (otherwise the first scan
+             returns nothing until Play services finishes downloading). -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

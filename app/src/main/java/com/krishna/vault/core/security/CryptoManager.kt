@@ -4,8 +4,7 @@ import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
-import net.sqlcipher.database.SQLiteDatabase
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +15,7 @@ import javax.inject.Singleton
  * 1. A random 32-byte SQLCipher passphrase is generated once with
  *    [SecureRandom] and stored in EncryptedSharedPreferences, which is
  *    itself backed by the Android Keystore (AES256_GCM).
- * 2. Room opens the database through SQLCipher's [SupportFactory] using
+ * 2. Room opens the database through SQLCipher's [SupportOpenHelperFactory] using
  *    that passphrase, so the .db file on disk is encrypted at rest.
  * 3. The master password / PIN is NEVER stored. Only a salted SHA-256
  *    hash (via [hashMasterPassword]) is kept, to verify unlock attempts.
@@ -53,9 +52,19 @@ class CryptoManager @Inject constructor(
         return bytes
     }
 
-    fun supportFactory(): SupportFactory {
-        SQLiteDatabase.loadLibs(context)
-        return SupportFactory(getOrCreateDatabasePassphrase())
+    /**
+     * Factory Room uses to open the encrypted database. sqlcipher-android
+     * (net.zetetic:sqlcipher-android) replaced the deprecated
+     * android-database-sqlcipher: its factory is SupportOpenHelperFactory
+     * (was SupportFactory in net.sqlcipher.database), and native libs are
+     * loaded with System.loadLibrary("sqlcipher") instead of
+     * SQLiteDatabase.loadLibs(). The passphrase ByteArray is zeroed by the
+     * factory after first use, so callers must pass a fresh copy each time
+     * (getOrCreateDatabasePassphrase() returns a new array per call).
+     */
+    fun supportFactory(): SupportOpenHelperFactory {
+        System.loadLibrary("sqlcipher")
+        return SupportOpenHelperFactory(getOrCreateDatabasePassphrase())
     }
 
     fun hashMasterPassword(password: String, salt: ByteArray): String {

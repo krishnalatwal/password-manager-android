@@ -71,10 +71,10 @@ The old deep-blue theme was removed in v0.2.
 | Language / UI | Kotlin, Jetpack Compose, Material 3 |
 | Architecture | MVVM, Repository abstraction, StateFlow |
 | DI | Hilt (see `di/AppModule.kt` — the choice is documented there) |
-| Local DB | Room 2.6.1, opened through SQLCipher 4.5.4 |
+| Local DB | Room 2.6.1, opened through SQLCipher 4.21.0 (sqlcipher-android) |
 | Secrets | AndroidX Security Crypto (EncryptedSharedPreferences, Keystore-backed) |
 | Biometrics | BiometricPrompt (BIOMETRIC_STRONG + DEVICE_CREDENTIAL) |
-| Camera / QR | CameraX 1.3.4, ML Kit Barcode Scanning 17.3.0 |
+| Camera / QR | CameraX 1.3.4, ML Kit Barcode Scanning 18.3.1 (Play services, unbundled) |
 | TOTP | RFC 6238 in `core/security/Totp.kt`, no external TOTP library |
 | Tests | JUnit 4, kotlinx-coroutines-test, Room in-memory DAO test |
 
@@ -85,12 +85,23 @@ The old deep-blue theme was removed in v0.2.
 1. On first run, a random 32-byte SQLCipher passphrase is generated
    with `SecureRandom` and stored in `EncryptedSharedPreferences`
    (AES256_GCM, key in the Android Keystore).
-2. Room opens `vault.db` through SQLCipher's `SupportFactory` using
+2. Room opens `vault.db` through SQLCipher's `SupportOpenHelperFactory` using
    that passphrase (`CryptoManager.supportFactory()`), so the database
    file on disk is encrypted at rest. TOTP secrets are stored in the
    same encrypted database — never in plain text.
 3. The master password is **never stored**. Only a salted SHA-256 hash
    is kept, to verify unlock attempts.
+
+**16 KB page-size compliance** (2026-12-04): SQLCipher was migrated from
+the deprecated `android-database-sqlcipher:4.5.4` to
+`sqlcipher-android:4.21.0`, ML Kit barcode scanning from the bundled
+`17.3.0` to the Play-services `18.3.1`, DataStore to `1.1.7`, and the
+Compose BOM to `2025.01.01`, so every bundled native library is 16 KB
+aligned and the app stays releasable on Play (targetSdk 34 today; Play
+requires 16 KB support for targetSdk 35+). Verify after building with
+`zipalign -c -v 16384 app.apk` — no `libsqlcipher.so`,
+`libbarhopper_v3.so` or `libdatastore_shared_counter.so` misalignment
+warnings should remain.
 
 **What is NOT secure yet in this starter — be honest about it**
 
