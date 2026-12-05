@@ -5,7 +5,10 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.security.MessageDigest
 import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,11 +20,15 @@ import javax.inject.Singleton
  *    itself backed by the Android Keystore (AES256_GCM).
  * 2. Room opens the database through SQLCipher's [SupportOpenHelperFactory] using
  *    that passphrase, so the .db file on disk is encrypted at rest.
- * 3. The master password / PIN is NEVER stored. Only a salted SHA-256
- *    hash (via [hashMasterPassword]) is kept, to verify unlock attempts.
- *    In a production app use Argon2 / PBKDF2 with many iterations instead
- *    of a single SHA-256 — this starter keeps the dependency set small
- *    and documents the upgrade path in the README.
+ * 3. The master password / PIN is NEVER stored. Only a PBKDF2-HMAC-SHA256
+ *    hash (600,000 iterations, 32-byte key, per-user 16-byte salt) is
+ *    kept, to verify unlock attempts. Stored as a self-describing string
+ *    `pbkdf2-sha256$<iterations>$<salt-hex>$<hash-hex>` so the iteration
+ *    count can be raised later without breaking existing hashes.
+ *    Vaults created before 2026-12-05 stored a single salted SHA-256
+ *    instead; [verifyMasterPassword] still accepts those, and on a
+ *    successful unlock transparently re-hashes with PBKDF2 and replaces
+ *    the stored value, so no user is locked out by the upgrade.
  *
  * No real passwords or keys are hardcoded anywhere in this project.
  */
@@ -67,12 +74,13 @@ class CryptoManager @Inject constructor(
         return SupportOpenHelperFactory(getOrCreateDatabasePassphrase())
     }
 
-    fun hashMasterPassword(password: String, salt: ByteArray): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        digest.update(salt)
-        return digest.digest(password.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-    }
+    /**
+     * Hashes a master password with PBKDF2-HMAC-SHA256. The result is a
+     * self-describing string, so callers store it as-is via
+     * [masterPasswordHash].
+     */
+    fun hashMasterPassword(password: String, salt: ByteArray): String =
+        MasterPasswordKdf.hash(password, salt)
 
     fun getOrCreateSalt(): ByteArray {
         val stored = prefs.getString(KEY_SALT, null)
@@ -80,6 +88,32 @@ class CryptoManager @Inject constructor(
         val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
         prefs.edit().putString(KEY_SALT, bytes.joinToString("") { "%02x".format(it) }).apply()
         return bytes
+    }
+
+    /**
+     * Verifies a master-password attempt against the stored hash.
+     * Accepts the current PBKDF2 format and, for vaults created before
+     * 2026-12-05, the legacy single-SHA-256 hash — a successful legacy
+     * verification transparently upgrades the stored hash to PBKDF2.
+     * Comparison is constant-time ([MessageDigest.isEqual]).
+     */
+    fun verifyMasterPassword(password: String): Boolean {
+        val stored = masterPasswordHash ?: return false
+        return if (stored.startsWith(MasterPasswordKdf.FORMAT_PREFIX)) {
+            MasterPasswordKdf.verify(password, stored)
+        } else {
+            // Legacy format: a bare 64-hex-char salted SHA-256.
+            val legacyOk = MessageDigest.isEqual(
+                MasterPasswordKdf.legacyHash(password, getOrCreateSalt())
+                    .toByteArray(Charsets.US_ASCII),
+                stored.toByteArray(Charsets.US_ASCII),
+            )
+            if (legacyOk) {
+                // Upgrade in place so the weak hash never survives a login.
+                masterPasswordHash = hashMasterPassword(password, getOrCreateSalt())
+            }
+            legacyOk
+        }
     }
 
     var masterPasswordHash: String?
@@ -96,5 +130,72 @@ class CryptoManager @Inject constructor(
         private const val KEY_DB_PASSPHRASE = "db_passphrase_hex"
         private const val KEY_SALT = "master_salt_hex"
         private const val KEY_MASTER_HASH = "master_hash"
+    }
+}
+
+/**
+ * Pure (no Android dependency) master-password key derivation, kept
+ * separate from [CryptoManager] so it is unit-testable on the JVM.
+ *
+ * PBKDF2-HMAC-SHA256 with 600,000 iterations (OWASP Password Storage
+ * Cheat Sheet, 2023) and a 256-bit derived key. 600k iterations costs
+ * roughly half a second to a second on a modern phone — noticeable once
+ * per unlock, negligible as a brute-force cost multiplier versus a
+ * single SHA-256 (~2^19x slower for the attacker). No extra dependency:
+ * PBKDF2 is in the platform JCA provider, unlike Argon2id, which would
+ * need a third-party library.
+ */
+object MasterPasswordKdf {
+    const val FORMAT_PREFIX = "pbkdf2-sha256\$"
+    const val DEFAULT_ITERATIONS = 600_000
+    const val KEY_LENGTH_BITS = 256
+
+    /** Returns `pbkdf2-sha256$<iterations>$<salt-hex>$<hash-hex>`. */
+    fun hash(
+        password: String,
+        salt: ByteArray,
+        iterations: Int = DEFAULT_ITERATIONS,
+    ): String {
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, KEY_LENGTH_BITS)
+        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec).encoded
+        spec.clearPassword()
+        return "$FORMAT_PREFIX$iterations\$${salt.toHex()}\$${derived.toHex()}"
+    }
+
+    /** Verifies [password] against a string produced by [hash]. */
+    fun verify(password: String, stored: String): Boolean {
+        val parts = stored.split("$")
+        if (parts.size != 4 || parts[0] != "pbkdf2-sha256") return false
+        val iterations = parts[1].toIntOrNull() ?: return false
+        val salt = parts[2].fromHex() ?: return false
+        val expected = parts[3].fromHex() ?: return false
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, expected.size * 8)
+        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec).encoded
+        spec.clearPassword()
+        return MessageDigest.isEqual(derived, expected)
+    }
+
+    /**
+     * The pre-2026-12-05 scheme: a single salted SHA-256. Kept ONLY so
+     * [CryptoManager.verifyMasterPassword] can recognise and upgrade
+     * existing vaults. Never use it for new hashes.
+     */
+    fun legacyHash(password: String, salt: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(salt)
+        return digest.digest(password.toByteArray(Charsets.UTF_8)).toHex()
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+    private fun String.fromHex(): ByteArray? {
+        if (length % 2 != 0) return null
+        return try {
+            chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        } catch (_: NumberFormatException) {
+            null
+        }
     }
 }

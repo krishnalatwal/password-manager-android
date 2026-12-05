@@ -22,12 +22,11 @@ class UnlockViewModel @Inject constructor(
             return false
         }
         val salt = crypto.getOrCreateSalt()
-        val hash = crypto.hashMasterPassword(password, salt)
         if (!isMasterPasswordSet) {
-            crypto.masterPasswordHash = hash
+            crypto.masterPasswordHash = crypto.hashMasterPassword(password, salt)
             return true
         }
-        return if (hash == crypto.masterPasswordHash) true
+        return if (crypto.verifyMasterPassword(password)) true
         else { _error.value = "Wrong master password"; false }
     }
 }

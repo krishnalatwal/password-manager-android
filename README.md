@@ -89,8 +89,15 @@ The old deep-blue theme was removed in v0.2.
    that passphrase (`CryptoManager.supportFactory()`), so the database
    file on disk is encrypted at rest. TOTP secrets are stored in the
    same encrypted database — never in plain text.
-3. The master password is **never stored**. Only a salted SHA-256 hash
-   is kept, to verify unlock attempts.
+3. The master password is **never stored**. Only a PBKDF2-HMAC-SHA256
+   hash (600,000 iterations, 32-byte key, per-user 16-byte salt) is
+   kept, to verify unlock attempts. It is stored as a self-describing
+   string `pbkdf2-sha256$<iterations>$<salt-hex>$<hash-hex>` so the
+   iteration count can be raised later. Vaults created before
+   2026-12-05 stored a single salted SHA-256 instead; those still
+   unlock, and a successful unlock transparently re-hashes with
+   PBKDF2. Verification is constant-time. Unlock takes ~0.5–1s on a
+   modern phone — the price of making brute force ~600,000x slower.
 
 **16 KB page-size compliance** (2026-12-04): SQLCipher was migrated from
 the deprecated `android-database-sqlcipher:4.5.4` to
@@ -105,9 +112,6 @@ warnings should remain.
 
 **What is NOT secure yet in this starter — be honest about it**
 
-- The master-password hash is a single SHA-256, not Argon2 / PBKDF2
-  with many iterations. Upgrade to Argon2id (or PBKDF2-HMAC-SHA256,
-  600k iterations) before real use.
 - Passwords are held as `String` in memory while the vault is unlocked.
   A production app should use `CharArray` and zero it after use, and
   clear the vault from memory on auto-lock.
@@ -187,10 +191,9 @@ import, or run `gradle wrapper` with a local Gradle install.
 
 ## Next steps
 
-1. Argon2id / PBKDF2 for the master-password hash
-2. CharArray password handling + zeroing on lock
-3. DataStore-persisted Settings + auto-lock on background
-4. Real Autofill service (unlock-first, then fill) — device-tested
-5. Encrypted backup / export for TOTP accounts
-6. HIBP k-anonymity breach check (password never leaves the device)
-7. Security audit
+1. CharArray password handling + zeroing on lock
+2. DataStore-persisted Settings + auto-lock on background
+3. Real Autofill service (unlock-first, then fill) — device-tested
+4. Encrypted backup / export for TOTP accounts
+5. HIBP k-anonymity breach check (password never leaves the device)
+6. Security audit
