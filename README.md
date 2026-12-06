@@ -98,6 +98,17 @@ The old deep-blue theme was removed in v0.2.
    unlock, and a successful unlock transparently re-hashes with
    PBKDF2. Verification is constant-time. Unlock takes ~0.5–1s on a
    modern phone — the price of making brute force ~600,000x slower.
+4. **Encrypted authenticator backup** (2026-12-06): Settings >
+   Export writes every TOTP account to one encrypted file —
+   AES-256-GCM, key from a backup passphrase via PBKDF2-HMAC-SHA256
+   (600,000 iterations, fresh random salt + IV per export), format
+   `{"format":"vault-totp-backup","version":1,...}`; see
+   `core/security/TotpBackup.kt`. The passphrase is chosen at export,
+   never stored, and needed again to import — lose it and the backup
+   is unrecoverable by design. Import skips issuer + account pairs
+   already in the vault instead of duplicating them, and refuses
+   backups with a wrong passphrase, a tampered file, an unsupported
+   version, or an account whose secret is not valid Base32.
 
 **16 KB page-size compliance** (2026-12-04): SQLCipher was migrated from
 the deprecated `android-database-sqlcipher:4.5.4` to
@@ -122,8 +133,9 @@ warnings should remain.
   k-anonymity HIBP lookup, so the password never leaves the device).
 - TOTP needs real-device testing: verify codes against Google, GitHub,
   and Microsoft logins, and check behaviour when the device clock is
-  off. There is no encrypted backup/export yet — if you lose the phone,
-  you lose the 2FA codes.
+  off. Encrypted backup/export exists (Settings, 2026-12-06) but has
+  only been unit-tested so far — verify an export → wipe → import
+  round-trip on a real device too.
 - No security audit has been done. Do not store real credentials in
   this starter until the items above are addressed and it has been
   tested on a real device.
@@ -158,7 +170,8 @@ app/src/main/java/com/krishna/vault/
     │              Generator, Settings
     └── components/ StrengthMeter, SectionTitle
 app/src/test/       PasswordGeneratorTest, PasswordStrengthTest,
-                    VaultRepositoryTest, TotpTest (RFC 6238 vectors)
+                    VaultRepositoryTest, TotpTest (RFC 6238 vectors),
+                    MasterPasswordHashTest, TotpBackupTest
 app/src/androidTest/ VaultDaoTest (instrumented — needs a device/emulator)
 ```
 
@@ -194,6 +207,8 @@ import, or run `gradle wrapper` with a local Gradle install.
 1. CharArray password handling + zeroing on lock
 2. DataStore-persisted Settings + auto-lock on background
 3. Real Autofill service (unlock-first, then fill) — device-tested
-4. Encrypted backup / export for TOTP accounts
+4. ~~Encrypted backup / export for TOTP accounts~~ — done 2026-12-06
+   (TotpBackup, Settings > Export/Import); still needs a real-device
+   export → wipe → import round-trip
 5. HIBP k-anonymity breach check (password never leaves the device)
 6. Security audit

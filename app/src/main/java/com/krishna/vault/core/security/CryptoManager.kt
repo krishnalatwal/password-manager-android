@@ -156,11 +156,27 @@ object MasterPasswordKdf {
         salt: ByteArray,
         iterations: Int = DEFAULT_ITERATIONS,
     ): String {
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, KEY_LENGTH_BITS)
+        val derived = deriveKey(password, salt, iterations)
+        return "$FORMAT_PREFIX$iterations\$${salt.toHex()}\$${derived.toHex()}"
+    }
+
+    /**
+     * Derives raw key bytes with PBKDF2-HMAC-SHA256. Shared by [hash] /
+     * [verify] and by [com.krishna.vault.core.security.TotpBackup], which
+     * uses the same KDF to turn a backup passphrase into an AES-256 key —
+     * one KDF implementation, one set of parameters to audit.
+     */
+    fun deriveKey(
+        password: String,
+        salt: ByteArray,
+        iterations: Int = DEFAULT_ITERATIONS,
+        keyLengthBits: Int = KEY_LENGTH_BITS,
+    ): ByteArray {
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, keyLengthBits)
         val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
             .generateSecret(spec).encoded
         spec.clearPassword()
-        return "$FORMAT_PREFIX$iterations\$${salt.toHex()}\$${derived.toHex()}"
+        return derived
     }
 
     /** Verifies [password] against a string produced by [hash]. */
@@ -170,10 +186,7 @@ object MasterPasswordKdf {
         val iterations = parts[1].toIntOrNull() ?: return false
         val salt = parts[2].fromHex() ?: return false
         val expected = parts[3].fromHex() ?: return false
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, expected.size * 8)
-        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(spec).encoded
-        spec.clearPassword()
+        val derived = deriveKey(password, salt, iterations, expected.size * 8)
         return MessageDigest.isEqual(derived, expected)
     }
 
