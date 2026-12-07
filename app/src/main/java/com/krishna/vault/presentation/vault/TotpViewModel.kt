@@ -3,6 +3,7 @@ package com.krishna.vault.presentation.vault
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.krishna.vault.core.security.OtpAuthParser
+import com.krishna.vault.core.security.SensitiveData.useCleared
 import com.krishna.vault.core.security.Totp
 import com.krishna.vault.core.security.TotpBackup
 import com.krishna.vault.data.model.TotpAccount
@@ -41,6 +42,8 @@ class TotpViewModel @Inject constructor(
      * vault. Returns null (and sets [backupMessage]) when there is nothing
      * to export or the passphrase is blank. The screen writes the returned
      * text to the file the user picks — the ViewModel never touches files.
+     * The passphrase is converted to a `CharArray` and zeroed after use
+     * (see `core/security/SensitiveData.kt`).
      */
     fun exportBackupText(passphrase: String): String? {
         if (passphrase.isBlank()) {
@@ -52,7 +55,9 @@ class TotpViewModel @Inject constructor(
             _backupMessage.value = "No authenticator accounts to export yet."
             return null
         }
-        return runCatching { TotpBackup.export(current, passphrase) }
+        return runCatching {
+            passphrase.toCharArray().useCleared { TotpBackup.export(current, it) }
+        }
             .onFailure { _backupMessage.value = "Export failed: ${it.message}" }
             .getOrNull()
     }
@@ -68,7 +73,9 @@ class TotpViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val imported = runCatching { TotpBackup.import(text, passphrase) }
+            val imported = runCatching {
+                passphrase.toCharArray().useCleared { TotpBackup.import(text, it) }
+            }
                 .onFailure { _backupMessage.value = it.message ?: "Import failed." }
                 .getOrNull() ?: return@launch
             val existing = accounts.value.map { it.issuer to it.accountName }.toSet()

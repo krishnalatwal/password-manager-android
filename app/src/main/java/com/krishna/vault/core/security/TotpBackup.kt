@@ -1,5 +1,6 @@
 package com.krishna.vault.core.security
 
+import com.krishna.vault.core.security.SensitiveData.useCleared
 import com.krishna.vault.data.model.TotpAccount
 import java.security.SecureRandom
 import java.util.Base64
@@ -64,7 +65,7 @@ object TotpBackup {
     /** Serialises [accounts] to one encrypted backup line. Never returns an empty string. */
     fun export(
         accounts: List<TotpAccount>,
-        passphrase: String,
+        passphrase: CharArray,
         iterations: Int = DEFAULT_ITERATIONS,
     ): String {
         require(passphrase.isNotEmpty()) { "Backup passphrase must not be empty" }
@@ -73,14 +74,26 @@ object TotpBackup {
         val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
         val key = MasterPasswordKdf.deriveKey(passphrase, salt, iterations)
         val plaintext = buildPayload(accounts).toByteArray(Charsets.UTF_8)
-        val cipher = Cipher.getInstance(CIPHER).apply {
-            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+        val ciphertext = try {
+            Cipher.getInstance(CIPHER).apply {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+            }.doFinal(plaintext)
+        } finally {
+            // The derived key and the plaintext payload (every TOTP
+            // secret in clear) are zeroed the moment they are used.
+            key.fill(0)
+            plaintext.fill(0)
         }
-        val ciphertext = cipher.doFinal(plaintext)
-        key.fill(0)
         // Base64 output never needs JSON escaping, so plain string building is safe here.
         return """{"format":"$FORMAT","version":$VERSION,"kdf":"pbkdf2-sha256","iterations":$iterations,"salt":"${base64.encodeToString(salt)}","iv":"${base64.encodeToString(iv)}","data":"${base64.encodeToString(ciphertext)}"}"""
     }
+
+    /** Convenience overload for callers that only have a `String`. */
+    fun export(
+        accounts: List<TotpAccount>,
+        passphrase: String,
+        iterations: Int = DEFAULT_ITERATIONS,
+    ): String = passphrase.toCharArray().useCleared { export(accounts, it, iterations) }
 
     /**
      * Restores accounts from a line produced by [export]. The returned
@@ -91,7 +104,7 @@ object TotpBackup {
      * whose secret is not valid Base32 / whose digits or period are out
      * of range.
      */
-    fun import(backupText: String, passphrase: String): List<TotpAccount> {
+    fun import(backupText: String, passphrase: CharArray): List<TotpAccount> {
         require(passphrase.isNotEmpty()) { "Backup passphrase must not be empty" }
         val envelope = runCatching { MiniJson.parse(backupText.trim()) as? MiniJson.Obj }
             .getOrNull() ?: throw TotpBackupException("This is not a Vault authenticator backup file.")
@@ -121,8 +134,18 @@ object TotpBackup {
         } finally {
             key.fill(0)
         }
-        return parsePayload(String(plaintext, Charsets.UTF_8))
+        // Zero the decrypted payload (every TOTP secret in clear) once
+        // it has been parsed.
+        return try {
+            parsePayload(String(plaintext, Charsets.UTF_8))
+        } finally {
+            plaintext.fill(0)
+        }
     }
+
+    /** Convenience overload for callers that only have a `String`. */
+    fun import(backupText: String, passphrase: String): List<TotpAccount> =
+        passphrase.toCharArray().useCleared { import(backupText, it) }
 
     private fun decodeField(envelope: MiniJson.Obj, name: String): ByteArray {
         val raw = (envelope[name] as? MiniJson.Str)?.value

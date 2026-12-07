@@ -3,6 +3,7 @@ package com.krishna.vault.core.security
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.krishna.vault.core.security.SensitiveData.useCleared
 import dagger.hilt.android.qualifiers.ApplicationContext
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.security.MessageDigest
@@ -78,7 +79,15 @@ class CryptoManager @Inject constructor(
      * Hashes a master password with PBKDF2-HMAC-SHA256. The result is a
      * self-describing string, so callers store it as-is via
      * [masterPasswordHash].
+     *
+     * The [CharArray] overload is the real one — see [MasterPasswordKdf]
+     * and [SensitiveData]. The caller owns [password] and must zero it
+     * when done.
      */
+    fun hashMasterPassword(password: CharArray, salt: ByteArray): String =
+        MasterPasswordKdf.hash(password, salt)
+
+    /** Convenience overload for callers that only have a `String`. */
     fun hashMasterPassword(password: String, salt: ByteArray): String =
         MasterPasswordKdf.hash(password, salt)
 
@@ -96,8 +105,13 @@ class CryptoManager @Inject constructor(
      * 2026-12-05, the legacy single-SHA-256 hash — a successful legacy
      * verification transparently upgrades the stored hash to PBKDF2.
      * Comparison is constant-time ([MessageDigest.isEqual]).
+     *
+     * The [CharArray] overload is the real one; the caller owns
+     * [password] and must zero it when done. The legacy branch
+     * re-hashes through the same [CharArray] so no `String` copy of
+     * the password is made during the upgrade either.
      */
-    fun verifyMasterPassword(password: String): Boolean {
+    fun verifyMasterPassword(password: CharArray): Boolean {
         val stored = masterPasswordHash ?: return false
         return if (stored.startsWith(MasterPasswordKdf.FORMAT_PREFIX)) {
             MasterPasswordKdf.verify(password, stored)
@@ -115,6 +129,10 @@ class CryptoManager @Inject constructor(
             legacyOk
         }
     }
+
+    /** Convenience overload for callers that only have a `String`. */
+    fun verifyMasterPassword(password: String): Boolean =
+        password.toCharArray().useCleared { verifyMasterPassword(it) }
 
     var masterPasswordHash: String?
         get() = prefs.getString(KEY_MASTER_HASH, null)
@@ -152,54 +170,110 @@ object MasterPasswordKdf {
 
     /** Returns `pbkdf2-sha256$<iterations>$<salt-hex>$<hash-hex>`. */
     fun hash(
-        password: String,
+        password: CharArray,
         salt: ByteArray,
         iterations: Int = DEFAULT_ITERATIONS,
     ): String {
         val derived = deriveKey(password, salt, iterations)
-        return "$FORMAT_PREFIX$iterations\$${salt.toHex()}\$${derived.toHex()}"
+        return try {
+            "$FORMAT_PREFIX$iterations\$${salt.toHex()}\$${derived.toHex()}"
+        } finally {
+            derived.fill(0)
+        }
     }
+
+    /** Convenience overload for callers that only have a `String`. */
+    fun hash(
+        password: String,
+        salt: ByteArray,
+        iterations: Int = DEFAULT_ITERATIONS,
+    ): String = password.toCharArray().useCleared { hash(it, salt, iterations) }
 
     /**
      * Derives raw key bytes with PBKDF2-HMAC-SHA256. Shared by [hash] /
      * [verify] and by [com.krishna.vault.core.security.TotpBackup], which
      * uses the same KDF to turn a backup passphrase into an AES-256 key —
      * one KDF implementation, one set of parameters to audit.
+     *
+     * The [CharArray] overload is the real one: [PBEKeySpec] takes a
+     * `CharArray` and is cleared after use, so no `String` copy of the
+     * password is left behind. The caller owns [password] and must zero
+     * it when done (see [SensitiveData.useCleared]); the returned key
+     * bytes are the caller's to zero too.
      */
+    fun deriveKey(
+        password: CharArray,
+        salt: ByteArray,
+        iterations: Int = DEFAULT_ITERATIONS,
+        keyLengthBits: Int = KEY_LENGTH_BITS,
+    ): ByteArray {
+        val spec = PBEKeySpec(password, salt, iterations, keyLengthBits)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    /** Convenience overload for callers that only have a `String`. */
     fun deriveKey(
         password: String,
         salt: ByteArray,
         iterations: Int = DEFAULT_ITERATIONS,
         keyLengthBits: Int = KEY_LENGTH_BITS,
-    ): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, keyLengthBits)
-        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(spec).encoded
-        spec.clearPassword()
-        return derived
+    ): ByteArray = password.toCharArray().useCleared {
+        deriveKey(it, salt, iterations, keyLengthBits)
     }
 
     /** Verifies [password] against a string produced by [hash]. */
-    fun verify(password: String, stored: String): Boolean {
+    fun verify(password: CharArray, stored: String): Boolean {
         val parts = stored.split("$")
         if (parts.size != 4 || parts[0] != "pbkdf2-sha256") return false
         val iterations = parts[1].toIntOrNull() ?: return false
         val salt = parts[2].fromHex() ?: return false
         val expected = parts[3].fromHex() ?: return false
         val derived = deriveKey(password, salt, iterations, expected.size * 8)
-        return MessageDigest.isEqual(derived, expected)
+        return try {
+            MessageDigest.isEqual(derived, expected)
+        } finally {
+            // The derived key is a password-equivalent: do not leave it
+            // in the heap once the comparison is done.
+            derived.fill(0)
+            expected.fill(0)
+        }
     }
+
+    /** Convenience overload for callers that only have a `String`. */
+    fun verify(password: String, stored: String): Boolean =
+        password.toCharArray().useCleared { verify(it, stored) }
 
     /**
      * The pre-2026-12-05 scheme: a single salted SHA-256. Kept ONLY so
      * [CryptoManager.verifyMasterPassword] can recognise and upgrade
      * existing vaults. Never use it for new hashes.
      */
-    fun legacyHash(password: String, salt: ByteArray): String {
+    fun legacyHash(password: CharArray, salt: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(salt)
-        return digest.digest(password.toByteArray(Charsets.UTF_8)).toHex()
+        // Encode the chars to UTF-8 manually: the ByteBuffer's backing
+        // array can be longer than the encoded content, so copy out
+        // exactly `remaining()` bytes — the digest input must be byte
+        // -identical to the String overload's, or old vaults stop
+        // verifying. Clear the buffer right after.
+        val encoded = Charsets.UTF_8.newEncoder()
+            .encode(java.nio.CharBuffer.wrap(password))
+        val bytes = ByteArray(encoded.remaining()).also { encoded.get(it) }
+        return try {
+            digest.digest(bytes).toHex()
+        } finally {
+            bytes.fill(0)
+        }
     }
+
+    /** Convenience overload for callers that only have a `String`. */
+    fun legacyHash(password: String, salt: ByteArray): String =
+        password.toCharArray().useCleared { legacyHash(it, salt) }
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 

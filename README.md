@@ -109,6 +109,20 @@ The old deep-blue theme was removed in v0.2.
    already in the vault instead of duplicating them, and refuses
    backups with a wrong passphrase, a tampered file, an unsupported
    version, or an account whose secret is not valid Base32.
+5. **Secrets are zeroed from memory after use** (2026-12-07): the
+   master password and the backup passphrase are converted to
+   `CharArray` at the ViewModel boundary and overwritten with
+   `'\0'` as soon as the KDF returns (`core/security/SensitiveData.kt`,
+   `useCleared`); the derived PBKDF2 key bytes are zeroed after the
+   constant-time comparison, and the backup plaintext buffers are
+   zeroed after encrypt/decrypt. `String` overloads of the KDF and
+   backup functions still exist for callers that only have a
+   `String` — they convert to `CharArray` internally and clear it.
+   Honest limit: Compose text fields and Room hold credential
+   passwords as `String`, so a stored password still lives in memory
+   as a `String` while the vault is unlocked; converting that whole
+   path is a bigger refactor, and the vault is not yet cleared from
+   memory on auto-lock.
 
 **16 KB page-size compliance** (2026-12-04): SQLCipher was migrated from
 the deprecated `android-database-sqlcipher:4.5.4` to
@@ -123,9 +137,11 @@ warnings should remain.
 
 **What is NOT secure yet in this starter — be honest about it**
 
-- Passwords are held as `String` in memory while the vault is unlocked.
-  A production app should use `CharArray` and zero it after use, and
-  clear the vault from memory on auto-lock.
+- Master-password and backup-passphrase working copies are now
+  `CharArray` and zeroed after use (2026-12-07, see item 5 above).
+  Still open: stored credential passwords are `String` in memory
+  while the vault is unlocked (Compose/Room use `String`), and the
+  vault is not yet cleared from memory on auto-lock.
 - Auto-lock on backgrounding and DataStore-persisted settings are
   documented in Settings but not fully wired in this starter.
 - The health check is local only: it flags weak / reused passwords.
@@ -147,7 +163,8 @@ app/src/main/java/com/krishna/vault/
 ├── VaultApplication.kt, MainActivity.kt
 ├── core/
 │   ├── security/  CryptoManager, BiometricHelper, PasswordGenerator,
-│   │              PasswordStrength, Totp (RFC 6238, Base32, otpauth parsing)
+│   │              PasswordStrength, Totp (RFC 6238, Base32, otpauth parsing),
+│   │              TotpBackup (encrypted export), SensitiveData (CharArray zeroing)
 │   ├── theme/     Color, Theme (simple white / dark grey, one blue accent)
 │   └── util/      ClipboardHelper (copy + auto-clear)
 ├── data/
@@ -171,7 +188,8 @@ app/src/main/java/com/krishna/vault/
     └── components/ StrengthMeter, SectionTitle
 app/src/test/       PasswordGeneratorTest, PasswordStrengthTest,
                     VaultRepositoryTest, TotpTest (RFC 6238 vectors),
-                    MasterPasswordHashTest, TotpBackupTest
+                    MasterPasswordHashTest, TotpBackupTest,
+                    SensitiveMemoryTest
 app/src/androidTest/ VaultDaoTest (instrumented — needs a device/emulator)
 ```
 
@@ -204,7 +222,10 @@ import, or run `gradle wrapper` with a local Gradle install.
 
 ## Next steps
 
-1. CharArray password handling + zeroing on lock
+1. ~~CharArray password handling + zeroing on lock~~ — done 2026-12-07
+   (SensitiveData, CharArray KDF/backup paths, 10 new tests in
+   SensitiveMemoryTest); still open: credential passwords as
+   `String` in memory + clearing the vault from memory on auto-lock
 2. DataStore-persisted Settings + auto-lock on background
 3. Real Autofill service (unlock-first, then fill) — device-tested
 4. ~~Encrypted backup / export for TOTP accounts~~ — done 2026-12-06
