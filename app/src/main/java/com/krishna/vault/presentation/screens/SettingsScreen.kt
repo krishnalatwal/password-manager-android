@@ -102,7 +102,7 @@ fun SettingsScreen(
             Text("Theme: System / Light / Dark — switch in the full implementation via VaultTheme.")
             Text("Security", style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Auto-lock: 5 minutes (default). The vault locks when the app goes to background.")
+            Text("Auto-lock: the vault locks after 5 minutes in the background and asks for your master password or biometrics again.")
             Text("Clipboard: auto-clears 30 seconds after copying a password or code.")
             Text("Biometric unlock: on (if your device supports it).")
             Text("Authenticator backup", style = MaterialTheme.typography.titleSmall,

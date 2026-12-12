@@ -58,8 +58,9 @@ The old deep-blue theme was removed in v0.2.
   live password-strength meter, optional TOTP secret
 - **Password Generator** — SecureRandom, length 8–64, upper/lower/digits/
   symbols, ambiguous characters excluded, strength meter, copy with auto-clear
-- **Settings** — theme (System / Light / Dark), auto-lock timeout,
-  clipboard auto-clear, clear demo data
+- **Settings** — theme (System / Light / Dark), auto-lock after
+  5 minutes in the background, clipboard auto-clear, clear demo data,
+  encrypted authenticator backup export/import
 - **Autofill service: STUB ONLY** — see `data/autofill/VaultAutofillService.kt`.
   It is not registered in the manifest and has not been tested. Do not
   claim Autofill works until it is implemented and device-tested.
@@ -121,8 +122,22 @@ The old deep-blue theme was removed in v0.2.
    Honest limit: Compose text fields and Room hold credential
    passwords as `String`, so a stored password still lives in memory
    as a `String` while the vault is unlocked; converting that whole
-   path is a bigger refactor, and the vault is not yet cleared from
-   memory on auto-lock.
+   path is a bigger refactor. On auto-lock (item 6) the unlocked
+   screens and their ViewModels are popped, so those lists leave
+   composition — but the `String` copies are released to the GC, not
+   overwritten.
+
+6. **Auto-lock** (2026-12-12): if the app stays in the background for
+   5 minutes or more, returning to it lands on the unlock screen —
+   the whole unlocked back stack is popped, which also clears the
+   ViewModels holding the credential/TOTP lists. The window is
+   measured on a monotonic clock (`SystemClock.elapsedRealtime()`),
+   so changing the device time cannot extend it, and brief trips out
+   (backup file picker, QR permission dialog) do not lock the vault.
+   The rule itself is pure Kotlin in `core/security/AutoLockPolicy.kt`
+   with unit tests (`AutoLockPolicyTest`); the lifecycle wiring is in
+   `presentation/navigation/NavGraph.kt`. The 5 minutes is fixed for
+   now — a user-changeable, persisted timeout is still open.
 
 **16 KB page-size compliance** (2026-12-04): SQLCipher was migrated from
 the deprecated `android-database-sqlcipher:4.5.4` to
@@ -140,10 +155,14 @@ warnings should remain.
 - Master-password and backup-passphrase working copies are now
   `CharArray` and zeroed after use (2026-12-07, see item 5 above).
   Still open: stored credential passwords are `String` in memory
-  while the vault is unlocked (Compose/Room use `String`), and the
-  vault is not yet cleared from memory on auto-lock.
-- Auto-lock on backgrounding and DataStore-persisted settings are
-  documented in Settings but not fully wired in this starter.
+  while the vault is unlocked (Compose/Room use `String`); auto-lock
+  pops the unlocked screens after 5 minutes in the background, but
+  the `String` copies are GC-released, not overwritten.
+- Auto-lock is wired (5 minutes in the background, see item 6 above)
+  but has only been unit-tested so far — verify on a real device:
+  unlock, background the app 5+ minutes, return, expect the unlock
+  screen; return inside 5 minutes, expect no lock. Settings are not
+  yet DataStore-persisted, so the timeout is not user-changeable.
 - The health check is local only: it flags weak / reused passwords.
   It does **not** check real breach databases (that needs a
   k-anonymity HIBP lookup, so the password never leaves the device).
@@ -164,7 +183,8 @@ app/src/main/java/com/krishna/vault/
 ├── core/
 │   ├── security/  CryptoManager, BiometricHelper, PasswordGenerator,
 │   │              PasswordStrength, Totp (RFC 6238, Base32, otpauth parsing),
-│   │              TotpBackup (encrypted export), SensitiveData (CharArray zeroing)
+│   │              TotpBackup (encrypted export), SensitiveData (CharArray zeroing),
+│   │              AutoLockPolicy (5-minute background lock)
 │   ├── theme/     Color, Theme (simple white / dark grey, one blue accent)
 │   └── util/      ClipboardHelper (copy + auto-clear)
 ├── data/
@@ -189,7 +209,7 @@ app/src/main/java/com/krishna/vault/
 app/src/test/       PasswordGeneratorTest, PasswordStrengthTest,
                     VaultRepositoryTest, TotpTest (RFC 6238 vectors),
                     MasterPasswordHashTest, TotpBackupTest,
-                    SensitiveMemoryTest
+                    SensitiveMemoryTest, AutoLockPolicyTest
 app/src/androidTest/ VaultDaoTest (instrumented — needs a device/emulator)
 ```
 
@@ -225,8 +245,13 @@ import, or run `gradle wrapper` with a local Gradle install.
 1. ~~CharArray password handling + zeroing on lock~~ — done 2026-12-07
    (SensitiveData, CharArray KDF/backup paths, 10 new tests in
    SensitiveMemoryTest); still open: credential passwords as
-   `String` in memory + clearing the vault from memory on auto-lock
-2. DataStore-persisted Settings + auto-lock on background
+   `String` in memory while unlocked (auto-lock now pops the
+   unlocked screens, but `String` copies are GC-released, not
+   overwritten)
+2. DataStore-persisted Settings (incl. a user-changeable auto-lock
+   timeout) — ~~auto-lock on background~~ done 2026-12-12
+   (AutoLockPolicy, 5 minutes, 7 tests in AutoLockPolicyTest);
+   still needs a real-device check
 3. Real Autofill service (unlock-first, then fill) — device-tested
 4. ~~Encrypted backup / export for TOTP accounts~~ — done 2026-12-06
    (TotpBackup, Settings > Export/Import); still needs a real-device

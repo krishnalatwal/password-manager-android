@@ -1,11 +1,21 @@
 package com.krishna.vault.presentation.navigation
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.krishna.vault.core.security.AutoLockPolicy
 import com.krishna.vault.presentation.screens.AddEditCredentialScreen
 import com.krishna.vault.presentation.screens.AddTotpScreen
 import com.krishna.vault.presentation.screens.CredentialDetailScreen
@@ -27,10 +37,49 @@ object Routes {
 /**
  * Bottom navigation (after unlock): Passwords | Codes | Generator | Settings.
  * Detail / Add / Add-TOTP / QR scanner are pushed on top of the shell.
+ *
+ * Auto-lock: when the activity stops (app backgrounded) the time is
+ * noted on a monotonic clock; on return, if [AutoLockPolicy] says the
+ * background window has expired, the whole back stack is replaced by
+ * the unlock screen. Popping every unlocked destination also clears
+ * their ViewModels, so the credential/TOTP lists they held leave
+ * composition with the lock. (The `String` copies inside them are
+ * released to the GC, not overwritten — see SensitiveData.kt for the
+ * honest scope.) Returning inside the window — file picker, QR
+ * permission dialog — does not lock. If the process is killed while
+ * backgrounded, the app restarts on the unlock screen anyway.
  */
 @Composable
 fun VaultNavGraph() {
     val nav = rememberNavController()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var backgroundedAtMs by remember { mutableStateOf<Long?>(null) }
+    DisposableEffect(lifecycleOwner, nav) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP ->
+                    backgroundedAtMs = SystemClock.elapsedRealtime()
+                Lifecycle.Event.ON_START -> {
+                    val shouldLock = AutoLockPolicy.shouldLock(
+                        backgroundedAtMs = backgroundedAtMs,
+                        nowMs = SystemClock.elapsedRealtime(),
+                    )
+                    backgroundedAtMs = null
+                    if (shouldLock && nav.currentDestination?.route != Routes.UNLOCK) {
+                        nav.navigate(Routes.UNLOCK) {
+                            // popUpTo(0) clears the entire back stack,
+                            // so no unlocked destination survives.
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     NavHost(navController = nav, startDestination = Routes.UNLOCK) {
         composable(Routes.UNLOCK) {
             UnlockScreen(onUnlocked = { nav.navigate(Routes.MAIN) { popUpTo(Routes.UNLOCK) { inclusive = true } } })
