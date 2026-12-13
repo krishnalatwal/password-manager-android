@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -16,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.krishna.vault.core.security.AutoLockPolicy
+import com.krishna.vault.core.util.ClipboardHelper
 import com.krishna.vault.presentation.screens.AddEditCredentialScreen
 import com.krishna.vault.presentation.screens.AddTotpScreen
 import com.krishna.vault.presentation.screens.CredentialDetailScreen
@@ -52,9 +54,10 @@ object Routes {
 @Composable
 fun VaultNavGraph() {
     val nav = rememberNavController()
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var backgroundedAtMs by remember { mutableStateOf<Long?>(null) }
-    DisposableEffect(lifecycleOwner, nav) {
+    DisposableEffect(lifecycleOwner, nav, context) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP ->
@@ -66,6 +69,10 @@ fun VaultNavGraph() {
                     )
                     backgroundedAtMs = null
                     if (shouldLock && nav.currentDestination?.route != Routes.UNLOCK) {
+                        // A secret copied just before backgrounding
+                        // should not outlive the lock; clearIfOurs
+                        // leaves anything copied after us alone.
+                        ClipboardHelper.clearIfOurs(context)
                         nav.navigate(Routes.UNLOCK) {
                             // popUpTo(0) clears the entire back stack,
                             // so no unlocked destination survives.

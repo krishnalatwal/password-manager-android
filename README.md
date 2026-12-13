@@ -138,6 +138,16 @@ The old deep-blue theme was removed in v0.2.
    with unit tests (`AutoLockPolicyTest`); the lifecycle wiring is in
    `presentation/navigation/NavGraph.kt`. The 5 minutes is fixed for
    now — a user-changeable, persisted timeout is still open.
+7. **Clipboard hardening** (2026-12-13): copied secrets auto-clear
+   after 30 seconds, and now also — on Android 13+ the clip is
+   marked sensitive (`EXTRA_IS_SENSITIVE`) so the system clipboard
+   preview masks it; each copy bumps a generation counter so an
+   older timer cannot wipe a newer copy of the same secret early
+   (pure rule in `core/util/ClipboardClearPolicy.kt`, unit tests in
+   `ClipboardClearPolicyTest`); and auto-lock clears our clip
+   immediately if it is still on the clipboard, without touching
+   anything copied afterwards (only a SHA-256 digest of the last
+   copy is kept for the match, never the secret itself).
 
 **16 KB page-size compliance** (2026-12-04): SQLCipher was migrated from
 the deprecated `android-database-sqlcipher:4.5.4` to
