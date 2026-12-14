@@ -9,6 +9,7 @@ import com.krishna.vault.data.repository.InMemoryTotpRepository
 import com.krishna.vault.data.repository.InMemoryVaultRepository
 import com.krishna.vault.data.repository.RoomTotpRepository
 import com.krishna.vault.data.repository.RoomVaultRepository
+import com.krishna.vault.data.settings.SettingsStore
 import com.krishna.vault.domain.repository.TotpRepository
 import com.krishna.vault.domain.repository.VaultRepository
 import dagger.Module
@@ -30,6 +31,9 @@ import javax.inject.Singleton
 object AppModule {
     @Provides @Singleton
     fun provideCryptoManager(@ApplicationContext context: Context) = CryptoManager(context)
+
+    @Provides @Singleton
+    fun provideSettingsStore(@ApplicationContext context: Context) = SettingsStore(context)
 
     @Provides @Singleton
     fun provideDatabase(

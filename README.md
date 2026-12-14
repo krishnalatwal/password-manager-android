@@ -58,9 +58,10 @@ The old deep-blue theme was removed in v0.2.
   live password-strength meter, optional TOTP secret
 - **Password Generator** — SecureRandom, length 8–64, upper/lower/digits/
   symbols, ambiguous characters excluded, strength meter, copy with auto-clear
-- **Settings** — theme (System / Light / Dark), auto-lock after
-  5 minutes in the background, clipboard auto-clear, clear demo data,
-  encrypted authenticator backup export/import
+- **Settings** — theme (System / Light / Dark) and auto-lock timeout
+  (1 / 5 / 15 / 30 minutes in the background; no "Never"), both
+  persisted across restarts via DataStore, clipboard auto-clear,
+  clear demo data, encrypted authenticator backup export/import
 - **Autofill service: STUB ONLY** — see `data/autofill/VaultAutofillService.kt`.
   It is not registered in the manifest and has not been tested. Do not
   claim Autofill works until it is implemented and device-tested.
@@ -136,8 +137,13 @@ The old deep-blue theme was removed in v0.2.
    (backup file picker, QR permission dialog) do not lock the vault.
    The rule itself is pure Kotlin in `core/security/AutoLockPolicy.kt`
    with unit tests (`AutoLockPolicyTest`); the lifecycle wiring is in
-   `presentation/navigation/NavGraph.kt`. The 5 minutes is fixed for
-   now — a user-changeable, persisted timeout is still open.
+   `presentation/navigation/NavGraph.kt`. Since 2026-12-14 the window
+   is user-changeable in Settings (1 / 5 / 15 / 30 minutes, default
+   5, deliberately no "Never") and persisted with the theme choice
+   via DataStore (`data/settings/SettingsStore.kt`, model in
+   `core/settings/VaultSettings.kt`, tests in `VaultSettingsTest`);
+   a corrupted store falls back to the defaults rather than leaving
+   the vault without a lock.
 7. **Clipboard hardening** (2026-12-13): copied secrets auto-clear
    after 30 seconds, and now also — on Android 13+ the clip is
    marked sensitive (`EXTRA_IS_SENSITIVE`) so the system clipboard
@@ -166,13 +172,15 @@ warnings should remain.
   `CharArray` and zeroed after use (2026-12-07, see item 5 above).
   Still open: stored credential passwords are `String` in memory
   while the vault is unlocked (Compose/Room use `String`); auto-lock
-  pops the unlocked screens after 5 minutes in the background, but
-  the `String` copies are GC-released, not overwritten.
-- Auto-lock is wired (5 minutes in the background, see item 6 above)
-  but has only been unit-tested so far — verify on a real device:
-  unlock, background the app 5+ minutes, return, expect the unlock
-  screen; return inside 5 minutes, expect no lock. Settings are not
-  yet DataStore-persisted, so the timeout is not user-changeable.
+  pops the unlocked screens after the chosen timeout in the
+  background, but the `String` copies are GC-released, not overwritten.
+- Auto-lock is wired (default 5 minutes in the background, see item 6
+  above) but has only been unit-tested so far — verify on a real
+  device: unlock, background the app past the timeout, return,
+  expect the unlock screen; return inside it, expect no lock. The
+  DataStore-persisted theme + timeout (2026-12-14) also needs that
+  device check: change both in Settings, force-stop, reopen, expect
+  both kept.
 - The health check is local only: it flags weak / reused passwords.
   It does **not** check real breach databases (that needs a
   k-anonymity HIBP lookup, so the password never leaves the device).
@@ -194,7 +202,8 @@ app/src/main/java/com/krishna/vault/
 │   ├── security/  CryptoManager, BiometricHelper, PasswordGenerator,
 │   │              PasswordStrength, Totp (RFC 6238, Base32, otpauth parsing),
 │   │              TotpBackup (encrypted export), SensitiveData (CharArray zeroing),
-│   │              AutoLockPolicy (5-minute background lock)
+│   │              AutoLockPolicy (background lock, default 5 minutes)
+│   ├── settings/  VaultSettings (theme + auto-lock timeout model)
 │   ├── theme/     Color, Theme (simple white / dark grey, one blue accent)
 │   └── util/      ClipboardHelper (copy + auto-clear)
 ├── data/
@@ -203,6 +212,7 @@ app/src/main/java/com/krishna/vault/
 │   │              VaultItemEntity, TotpAccountEntity
 │   ├── repository/ RoomVaultRepository, RoomTotpRepository,
 │   │              InMemoryVaultRepository, InMemoryTotpRepository
+│   ├── settings/  SettingsStore (DataStore-persisted theme + timeout)
 │   └── autofill/  VaultAutofillService (STUB — see above)
 ├── domain/
 │   ├── repository/ VaultRepository, TotpRepository (interfaces)
@@ -211,7 +221,7 @@ app/src/main/java/com/krishna/vault/
 └── presentation/
     ├── navigation/ NavGraph, MainScreen (Passwords | Codes | Generator | Settings)
     ├── vault/     VaultViewModel, UnlockViewModel, GeneratorViewModel,
-    │              DetailViewModel, TotpViewModel
+    │              DetailViewModel, TotpViewModel, SettingsViewModel
     ├── screens/   Unlock, VaultHome, CredentialDetail, AddEditCredential,
     │              AuthenticatorScreen, AddTotpScreen, QrScannerScreen,
     │              Generator, Settings
@@ -219,7 +229,8 @@ app/src/main/java/com/krishna/vault/
 app/src/test/       PasswordGeneratorTest, PasswordStrengthTest,
                     VaultRepositoryTest, TotpTest (RFC 6238 vectors),
                     MasterPasswordHashTest, TotpBackupTest,
-                    SensitiveMemoryTest, AutoLockPolicyTest
+                    SensitiveMemoryTest, AutoLockPolicyTest,
+                    ClipboardClearPolicyTest, VaultSettingsTest
 app/src/androidTest/ VaultDaoTest (instrumented — needs a device/emulator)
 ```
 
@@ -258,10 +269,12 @@ import, or run `gradle wrapper` with a local Gradle install.
    `String` in memory while unlocked (auto-lock now pops the
    unlocked screens, but `String` copies are GC-released, not
    overwritten)
-2. DataStore-persisted Settings (incl. a user-changeable auto-lock
-   timeout) — ~~auto-lock on background~~ done 2026-12-12
-   (AutoLockPolicy, 5 minutes, 7 tests in AutoLockPolicyTest);
-   still needs a real-device check
+2. ~~DataStore-persisted Settings (incl. a user-changeable auto-lock
+   timeout)~~ — done 2026-12-14 (SettingsStore + VaultSettings,
+   theme System/Light/Dark, timeout 1/5/15/30 min, 6 tests in
+   VaultSettingsTest + 3 custom-timeout tests in AutoLockPolicyTest);
+   ~~auto-lock on background~~ done 2026-12-12. Still needs a
+   real-device check (change settings, force-stop, reopen)
 3. Real Autofill service (unlock-first, then fill) — device-tested
 4. ~~Encrypted backup / export for TOTP accounts~~ — done 2026-12-06
    (TotpBackup, Settings > Export/Import); still needs a real-device

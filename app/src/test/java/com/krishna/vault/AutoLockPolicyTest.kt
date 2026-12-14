@@ -55,6 +55,24 @@ class AutoLockPolicyTest {
         assertTrue(AutoLockPolicy.shouldLock(backgroundedAtMs = 0L, nowMs = 60 * 60 * 1_000L))
     }
 
+    @Test fun `a shorter chosen timeout locks sooner`() {
+        val oneMinute = 60 * 1_000L
+        assertFalse(AutoLockPolicy.shouldLock(0L, oneMinute - 1, timeoutMs = oneMinute))
+        assertTrue(AutoLockPolicy.shouldLock(0L, oneMinute, timeoutMs = oneMinute))
+    }
+
+    @Test fun `a longer chosen timeout locks later`() {
+        val thirtyMinutes = 30 * 60 * 1_000L
+        // Past the 5-minute default, inside the chosen 30 minutes.
+        assertFalse(AutoLockPolicy.shouldLock(0L, 10 * 60 * 1_000L, timeoutMs = thirtyMinutes))
+        assertTrue(AutoLockPolicy.shouldLock(0L, thirtyMinutes, timeoutMs = thirtyMinutes))
+    }
+
+    @Test fun `a non-positive timeout fails closed and locks on any return`() {
+        assertTrue(AutoLockPolicy.shouldLock(10_000L, 10_000L, timeoutMs = 0L))
+        assertTrue(AutoLockPolicy.shouldLock(10_000L, 10_001L, timeoutMs = -1L))
+    }
+
     @Test fun `a backwards clock reading fails closed and locks`() {
         // Impossible with SystemClock.elapsedRealtime(); if it ever
         // happens, locking is the safe answer.

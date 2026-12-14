@@ -52,12 +52,12 @@ object Routes {
  * backgrounded, the app restarts on the unlock screen anyway.
  */
 @Composable
-fun VaultNavGraph() {
+fun VaultNavGraph(autoLockTimeoutMs: Long = AutoLockPolicy.TIMEOUT_MS) {
     val nav = rememberNavController()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var backgroundedAtMs by remember { mutableStateOf<Long?>(null) }
-    DisposableEffect(lifecycleOwner, nav, context) {
+    DisposableEffect(lifecycleOwner, nav, context, autoLockTimeoutMs) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP ->
@@ -66,6 +66,7 @@ fun VaultNavGraph() {
                     val shouldLock = AutoLockPolicy.shouldLock(
                         backgroundedAtMs = backgroundedAtMs,
                         nowMs = SystemClock.elapsedRealtime(),
+                        timeoutMs = autoLockTimeoutMs,
                     )
                     backgroundedAtMs = null
                     if (shouldLock && nav.currentDestination?.route != Routes.UNLOCK) {

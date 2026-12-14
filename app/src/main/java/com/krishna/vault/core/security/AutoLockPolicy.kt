@@ -11,15 +11,16 @@ package com.krishna.vault.core.security
  * user (or another app) cannot extend the unlocked window by setting
  * the time backwards.
  *
- * The timeout is fixed at 5 minutes for now; making it a
- * DataStore-persisted setting is still open (README > Next steps).
+ * The timeout defaults to 5 minutes and is user-changeable in
+ * Settings (1 / 5 / 15 / 30 minutes, persisted via DataStore — see
+ * core/settings/VaultSettings.kt; there is no "Never" option).
  * Brief trips out of the app — the file picker for a backup export,
  * the QR scanner's permission dialog — return well inside the window
  * and do not lock the vault.
  */
 object AutoLockPolicy {
 
-    /** How long the app may stay backgrounded before the vault locks. */
+    /** Default background window before the vault locks (5 minutes). */
     const val TIMEOUT_MS: Long = 5 * 60 * 1_000L
 
     /**
@@ -30,12 +31,20 @@ object AutoLockPolicy {
      *   unlock screen is already showing, nothing to lock).
      * @param nowMs monotonic timestamp of the return to foreground.
      *
+     * @param timeoutMs the user's chosen window (Settings); defaults
+     *   to [TIMEOUT_MS]. A non-positive value fails closed: any
+     *   return from the background locks.
+     *
      * A negative elapsed time should be impossible with a monotonic
      * clock; if it ever happens the policy fails closed and locks.
      */
-    fun shouldLock(backgroundedAtMs: Long?, nowMs: Long): Boolean {
+    fun shouldLock(
+        backgroundedAtMs: Long?,
+        nowMs: Long,
+        timeoutMs: Long = TIMEOUT_MS,
+    ): Boolean {
         if (backgroundedAtMs == null) return false
         val elapsedMs = nowMs - backgroundedAtMs
-        return elapsedMs < 0 || elapsedMs >= TIMEOUT_MS
+        return elapsedMs < 0 || elapsedMs >= timeoutMs
     }
 }

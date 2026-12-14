@@ -2,11 +2,15 @@ package com.krishna.vault.presentation.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -15,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,11 +30,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.krishna.vault.core.settings.AutoLockTimeout
+import com.krishna.vault.core.theme.AppTheme
+import com.krishna.vault.presentation.vault.SettingsViewModel
 import com.krishna.vault.presentation.vault.TotpViewModel
 import com.krishna.vault.presentation.vault.VaultViewModel
 
@@ -43,6 +52,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: VaultViewModel = hiltViewModel(),
     totpViewModel: TotpViewModel = hiltViewModel(),
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     var backupMode by remember { mutableStateOf<BackupDialogMode?>(null) }
@@ -51,6 +61,7 @@ fun SettingsScreen(
     var pendingExportText by remember { mutableStateOf<String?>(null) }
     var localMessage by remember { mutableStateOf<String?>(null) }
     val backupMessage by totpViewModel.backupMessage.collectAsState()
+    val settings by settingsViewModel.settings.collectAsState()
     val context = LocalContext.current
 
     val saveBackupLauncher = rememberLauncherForActivityResult(
@@ -95,14 +106,33 @@ fun SettingsScreen(
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
             })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)
+            .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Appearance", style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Theme: System / Light / Dark — switch in the full implementation via VaultTheme.")
+            Text("Theme")
+            for (theme in AppTheme.entries) {
+                SettingRadioRow(
+                    label = when (theme) {
+                        AppTheme.SYSTEM -> "System"
+                        AppTheme.LIGHT -> "Light"
+                        AppTheme.DARK -> "Dark"
+                    },
+                    selected = settings.theme == theme,
+                    onSelect = { settingsViewModel.setTheme(theme) },
+                )
+            }
             Text("Security", style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Auto-lock: the vault locks after 5 minutes in the background and asks for your master password or biometrics again.")
+            Text("Auto-lock: the vault locks after this long in the background and asks for your master password or biometrics again.")
+            for (timeout in AutoLockTimeout.entries) {
+                SettingRadioRow(
+                    label = timeout.label,
+                    selected = settings.autoLockTimeout == timeout,
+                    onSelect = { settingsViewModel.setAutoLockTimeout(timeout) },
+                )
+            }
             Text("Clipboard: auto-clears 30 seconds after copying a password or code.")
             Text("Biometric unlock: on (if your device supports it).")
             Text("Authenticator backup", style = MaterialTheme.typography.titleSmall,
@@ -181,5 +211,17 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+/** One selectable setting value: radio + label, whole row tappable. */
+@Composable
+private fun SettingRadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(label, modifier = Modifier.padding(start = 8.dp))
     }
 }
