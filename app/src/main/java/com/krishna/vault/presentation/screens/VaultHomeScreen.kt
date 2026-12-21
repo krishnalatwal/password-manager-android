@@ -1,6 +1,7 @@
 package com.krishna.vault.presentation.screens
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,12 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -35,26 +37,35 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.krishna.vault.core.util.ClipboardHelper
 import com.krishna.vault.data.model.HealthStatus
 import com.krishna.vault.presentation.components.AvatarCircle
 import com.krishna.vault.presentation.components.EmptyState
 import com.krishna.vault.presentation.vault.VaultCategoryFilter
 import com.krishna.vault.presentation.vault.VaultViewModel
+import kotlinx.coroutines.launch
 
 /**
- * Expressive vault: large title, pill search, category chips, and
- * rounded tonal cards with initial avatars. Logic unchanged.
+ * Expressive vault: large title, pill search, category chips, a
+ * health summary strip, and rounded tonal cards with initial
+ * avatars and a per-row copy button. Logic unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,8 +75,12 @@ fun VaultHomeScreen(
     viewModel: VaultViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             LargeTopAppBar(
                 title = { Text("Passwords") },
@@ -112,25 +127,49 @@ fun VaultHomeScreen(
                     )
                 }
             }
+            // Summary strip (health map covers ALL items, unfiltered):
+            // total + weak/reused count + healthy-ratio ring. Replaces
+            // the old weak-only banner.
+            val total = state.health.size
             val weak = state.health.count { it.value != HealthStatus.OK }
-            if (weak > 0) {
+            if (total > 0) {
                 Card(
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.Warning, contentDescription = null,
-                            modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text("$weak item(s) need attention — weak or reused password",
-                            style = MaterialTheme.typography.bodyMedium)
+                        Box(contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                progress = { (total - weak).toFloat() / total },
+                                modifier = Modifier.size(48.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                strokeWidth = 5.dp,
+                            )
+                            Text("${(total - weak) * 100 / total}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("$total password${if (total == 1) "" else "s"}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold)
+                            Text(
+                                if (weak > 0) "$weak need attention — weak or reused"
+                                else "All passwords look healthy",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Icon(Icons.Default.Key, contentDescription = null,
+                            modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -170,6 +209,18 @@ fun VaultHomeScreen(
                                     }, style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                IconButton(onClick = {
+                                    ClipboardHelper.copyAndAutoClear(
+                                        context, "Password", item.password)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Password copied — clears in 30 seconds")
+                                    }
+                                }) {
+                                    Icon(Icons.Default.ContentCopy,
+                                        contentDescription = "Copy password",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { viewModel.toggleFavourite(item) }) {
                                     Icon(if (item.isFavourite) Icons.Default.Star else Icons.Default.StarBorder,

@@ -29,7 +29,7 @@ One app, two jobs:
   code or entering the setup key manually. A vault item can also have
   a TOTP secret attached.
 
-Bottom navigation: Passwords | Codes | Generator | Settings.
+Floating pill bottom navigation: Passwords | Codes | Generator | Settings.
 
 ## Design — Material 3 Expressive
 
@@ -41,8 +41,9 @@ off-white; deep navy-slate in dark mode), expressive rounded shapes
 components throughout:
 
 - **Unlock** opens on a hero treatment instead of a bare form.
-- **Passwords** rows are avatar cards, so entries scan by initial
-  and tint as well as by name.
+- **Passwords** opens with a health summary strip (total, weak or
+  reused count, healthy-ratio ring); rows are avatar cards with a
+  per-row copy button, so entries scan by initial and tint.
 - **Codes** stay large and readable, grouped as `123 456`, with a
   countdown ring showing the time left in each 30-second window.
 - **Generator** puts the generated password in its own display card
@@ -51,8 +52,9 @@ components throughout:
   with a centred scan frame and a pill hint for manual entry.
 - **Settings** uses tinted cards, a segmented theme control, and an
   auto-lock dropdown instead of full-page radio lists.
-- **Tab switches** animate with a direction-aware fade-and-slide
-  between the four bottom-navigation tabs.
+- **Bottom navigation** is a floating pill bar detached from the
+  screen edges, with an animated selected pill; tab switches use a
+  direction-aware fade-and-slide.
 
 ## Features
 
