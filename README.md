@@ -33,11 +33,11 @@ Bottom navigation: Passwords | Codes | Generator | Settings.
 
 ## Design — Material 3 Expressive
 
-Dynamic colour from the wallpaper on Android 12+ (plain white / dark
-grey with one blue accent `#1A73E8` as the pre-Android-12 fallback),
-expressive rounded shapes, bolder headline type, and compact
-components — Settings uses cards, a segmented theme control, and
-auto-lock chips instead of full-page radio lists. Codes are large
+A curated soothing blue-teal palette (deep blue `#2F5DA3`, teal and
+soft lavender containers on a blue-tinted off-white; deep navy-slate
+in dark mode), expressive rounded shapes, bolder headline type, and
+compact components — Settings uses tinted cards, a segmented theme
+control, and an auto-lock dropdown instead of full-page radio lists. Codes are large
 and readable, grouped as `123 456`.
 
 ## Features
@@ -204,7 +204,7 @@ app/src/main/java/com/krishna/vault/
 │   │              TotpBackup (encrypted export), SensitiveData (CharArray zeroing),
 │   │              AutoLockPolicy (background lock, default 5 minutes)
 │   ├── settings/  VaultSettings (theme + auto-lock timeout model)
-│   ├── theme/     Color, Theme (M3 Expressive: dynamic colour, shapes, type)
+│   ├── theme/     Color, Theme (M3 Expressive: soothing palette, shapes, type)
 │   └── util/      ClipboardHelper (copy + auto-clear)
 ├── data/
 │   ├── model/     VaultItem, TotpAccount, Category, HealthStatus

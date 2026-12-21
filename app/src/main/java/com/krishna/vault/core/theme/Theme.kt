@@ -1,52 +1,77 @@
 package com.krishna.vault.core.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Material 3 Expressive (2026): dynamic colour from the wallpaper on
-// Android 12+, expressive corner shapes, bolder display/title type.
-// Pre-Android-12 devices fall back to the plain schemes below — white
-// in light mode, near-black in dark, one blue accent.
+// Material 3 Expressive shapes/type with a curated soothing palette
+// (soft blue-teal seed, see Color.kt). Dynamic colour was dropped
+// 2026-12-21 at Krishna's request: one designed, calm look on every
+// phone beats wallpaper-dependent colours that read as plain.
 private val LightColors = lightColorScheme(
-    primary = AccentBlue,
-    onPrimary = Color.White,
-    secondary = AccentBlue,
+    primary = PrimaryLight,
+    onPrimary = OnPrimaryLight,
+    primaryContainer = PrimaryContainerLight,
+    onPrimaryContainer = OnPrimaryContainerLight,
+    secondary = SecondaryLight,
+    onSecondary = OnSecondaryLight,
+    secondaryContainer = SecondaryContainerLight,
+    onSecondaryContainer = OnSecondaryContainerLight,
+    tertiary = TertiaryLight,
+    onTertiary = OnTertiaryLight,
+    tertiaryContainer = TertiaryContainerLight,
+    onTertiaryContainer = OnTertiaryContainerLight,
     background = BackgroundLight,
-    surface = SurfaceLight,
-    surfaceVariant = Color(0xFFF8F9FA),
     onBackground = TextPrimaryLight,
+    surface = SurfaceLight,
     onSurface = TextPrimaryLight,
+    surfaceVariant = SurfaceVariantLight,
     onSurfaceVariant = TextSecondaryLight,
+    surfaceContainerLowest = SurfaceContainerLowestLight,
+    surfaceContainerLow = SurfaceContainerLowLight,
+    surfaceContainer = SurfaceContainerLight,
+    surfaceContainerHigh = SurfaceContainerHighLight,
+    surfaceContainerHighest = SurfaceContainerHighestLight,
+    outline = OutlineLight,
     outlineVariant = DividerLight,
     error = DangerRed,
 )
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8AB4F8),
-    onPrimary = Color(0xFF202124),
-    secondary = Color(0xFF8AB4F8),
+    primary = PrimaryDark,
+    onPrimary = OnPrimaryDark,
+    primaryContainer = PrimaryContainerDark,
+    onPrimaryContainer = OnPrimaryContainerDark,
+    secondary = SecondaryDark,
+    onSecondary = OnSecondaryDark,
+    secondaryContainer = SecondaryContainerDark,
+    onSecondaryContainer = OnSecondaryContainerDark,
+    tertiary = TertiaryDark,
+    onTertiary = OnTertiaryDark,
+    tertiaryContainer = TertiaryContainerDark,
+    onTertiaryContainer = OnTertiaryContainerDark,
     background = BackgroundDark,
-    surface = SurfaceDark,
-    surfaceVariant = Color(0xFF202124),
     onBackground = TextPrimaryDark,
+    surface = SurfaceDark,
     onSurface = TextPrimaryDark,
+    surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = TextSecondaryDark,
+    surfaceContainerLowest = SurfaceContainerLowestDark,
+    surfaceContainerLow = SurfaceContainerLowDark,
+    surfaceContainer = SurfaceContainerDark,
+    surfaceContainerHigh = SurfaceContainerHighDark,
+    surfaceContainerHighest = SurfaceContainerHighestDark,
+    outline = OutlineDark,
     outlineVariant = DividerDark,
-    error = Color(0xFFF28B82),
+    error = ErrorDark,
 )
 
 /** Expressive corner scale: generously rounded cards and sheets. */
@@ -102,13 +127,7 @@ fun VaultTheme(theme: AppTheme = AppTheme.SYSTEM, content: @Composable () -> Uni
         AppTheme.DARK -> true
         AppTheme.SYSTEM -> isSystemInDarkTheme()
     }
-    val context = LocalContext.current
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkColors
-        else -> LightColors
-    }
+    val colorScheme = if (dark) DarkColors else LightColors
     MaterialTheme(
         colorScheme = colorScheme,
         shapes = VaultShapes,

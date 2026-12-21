@@ -17,7 +17,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -52,7 +56,7 @@ private enum class BackupDialogMode { EXPORT, IMPORT }
 /**
  * Settings as a tab: no back button when onBack is null.
  * Compact Material 3 Expressive layout — each section is a rounded
- * card; theme is a segmented control and auto-lock a chip row, so
+ * card; theme is a segmented control and auto-lock a dropdown, so
  * the whole screen fits without scrolling on most phones.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,7 +125,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SettingsCard(title = "Appearance") {
+            SettingsCard(title = "Appearance", containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     AppTheme.entries.forEachIndexed { index, theme ->
                         SegmentedButton(
@@ -144,35 +148,55 @@ fun SettingsScreen(
                     }
                 }
             }
-            SettingsCard(title = "Security") {
+            SettingsCard(title = "Security", containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
                 Text(
                     "Auto-lock after this long in the background:",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                var autoLockExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = autoLockExpanded,
+                    onExpandedChange = { autoLockExpanded = it },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    for (timeout in AutoLockTimeout.entries) {
-                        FilterChip(
-                            selected = settings.autoLockTimeout == timeout,
-                            onClick = { settingsViewModel.setAutoLockTimeout(timeout) },
-                            label = { Text(timeout.label) },
-                        )
+                    OutlinedTextField(
+                        value = settings.autoLockTimeout.label,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Auto-lock") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = autoLockExpanded)
+                        },
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = autoLockExpanded,
+                        onDismissRequest = { autoLockExpanded = false },
+                    ) {
+                        for (timeout in AutoLockTimeout.entries) {
+                            DropdownMenuItem(
+                                text = { Text(timeout.label) },
+                                onClick = {
+                                    settingsViewModel.setAutoLockTimeout(timeout)
+                                    autoLockExpanded = false
+                                },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                            )
+                        }
                     }
                 }
                 Text(
                     "Clipboard auto-clears 30 seconds after copying. " +
                         "Biometric unlock is on if your device supports it.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            SettingsCard(title = "Authenticator backup") {
+            SettingsCard(title = "Authenticator backup", containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
                 Text(
                     "Export saves all your verification codes to one encrypted file, protected by a passphrase you choose. Import restores them — accounts already in the vault are skipped, never duplicated.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(
                     Modifier.fillMaxWidth(),
@@ -264,12 +288,18 @@ fun SettingsScreen(
 
 /** One compact settings section: rounded card, title, then content. */
 @Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+private fun SettingsCard(
+    title: String,
+    containerColor: Color,
+    contentColor: Color,
+    content: @Composable () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = containerColor,
+            contentColor = contentColor,
         ),
     ) {
         Column(
