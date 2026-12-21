@@ -18,8 +18,19 @@ class GeneratorViewModel @Inject constructor() : ViewModel() {
 
     val strength get() = PasswordStrength.evaluate(_password.value)
 
-    fun regenerate() { _password.value = PasswordGenerator.generate(_options.value) }
+    fun regenerate() {
+        // Defence in depth: PasswordGenerator.require() is a programmer-error
+        // guard; it must never reach the UI as a crash. If state somehow has
+        // no character set, keep the current password instead.
+        if (!_options.value.hasCharacterSet) return
+        runCatching { PasswordGenerator.generate(_options.value) }
+            .onSuccess { _password.value = it }
+    }
+
     fun updateOptions(options: GeneratorOptions) {
+        // Turning off the last character set would leave nothing to generate
+        // from — ignore that change and keep the previous options.
+        if (!options.hasCharacterSet) return
         _options.value = options
         regenerate()
     }

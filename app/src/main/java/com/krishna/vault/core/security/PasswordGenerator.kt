@@ -9,7 +9,14 @@ data class GeneratorOptions(
     val includeDigits: Boolean = true,
     val includeSymbols: Boolean = true,
     val excludeAmbiguous: Boolean = true,
-)
+) {
+    /** Character sets currently enabled (excludeAmbiguous is not a set). */
+    val enabledSetCount: Int
+        get() = listOf(includeUppercase, includeLowercase, includeDigits, includeSymbols)
+            .count { it }
+
+    val hasCharacterSet: Boolean get() = enabledSetCount > 0
+}
 
 /**
  * Cryptographically secure password generation.

@@ -216,14 +216,20 @@ fun GeneratorScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.weight(1f),
                             )
-                            Switch(checked = checked, onCheckedChange = {
-                                viewModel.updateOptions(when (label) {
-                                    "Uppercase" -> options.copy(includeUppercase = it)
-                                    "Lowercase" -> options.copy(includeLowercase = it)
-                                    "Digits" -> options.copy(includeDigits = it)
-                                    else -> options.copy(includeSymbols = it)
-                                })
-                            })
+                            // The last remaining character set can't be turned
+                            // off — there would be nothing to generate from.
+                            Switch(
+                                checked = checked,
+                                enabled = !(checked && options.enabledSetCount == 1),
+                                onCheckedChange = {
+                                    viewModel.updateOptions(when (label) {
+                                        "Uppercase" -> options.copy(includeUppercase = it)
+                                        "Lowercase" -> options.copy(includeLowercase = it)
+                                        "Digits" -> options.copy(includeDigits = it)
+                                        else -> options.copy(includeSymbols = it)
+                                    })
+                                },
+                            )
                         }
                         if (index < optionRows.lastIndex) {
                             HorizontalDivider(
@@ -231,6 +237,14 @@ fun GeneratorScreen(
                         }
                     }
                 }
+            }
+
+            if (options.enabledSetCount == 1) {
+                Text(
+                    "At least one character set must stay on.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Text(
