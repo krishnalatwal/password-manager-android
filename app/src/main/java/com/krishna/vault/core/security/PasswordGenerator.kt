@@ -1,6 +1,7 @@
 package com.krishna.vault.core.security
 
 import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
 
 data class GeneratorOptions(
     val length: Int = 16,
@@ -30,7 +31,7 @@ object PasswordGenerator {
     private const val SYMBOLS = "!@#\$%^&*()-_=+[]{};:,.<>?"
     private const val AMBIGUOUS = "Il1O0"
 
-    private val random = SecureRandom()
+    private val random = SecureRandom().asKotlinRandom()
 
     fun generate(options: GeneratorOptions = GeneratorOptions()): String {
         require(options.length in 8..128) { "Password length must be 8..128" }
