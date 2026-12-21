@@ -33,12 +33,26 @@ Bottom navigation: Passwords | Codes | Generator | Settings.
 
 ## Design — Material 3 Expressive
 
-A curated soothing blue-teal palette (deep blue `#2F5DA3`, teal and
-soft lavender containers on a blue-tinted off-white; deep navy-slate
-in dark mode), expressive rounded shapes, bolder headline type, and
-compact components — Settings uses tinted cards, a segmented theme
-control, and an auto-lock dropdown instead of full-page radio lists. Codes are large
-and readable, grouped as `123 456`.
+The whole app got a 2026 expressive refresh — every screen, not just
+Settings. A curated soothing blue-teal-lavender palette (deep blue
+`#2F5DA3`, teal and soft lavender containers on a blue-tinted
+off-white; deep navy-slate in dark mode), expressive rounded shapes
+(large 24dp, extra-large 32dp), bolder headline type, and compact
+components throughout:
+
+- **Unlock** opens on a hero treatment instead of a bare form.
+- **Passwords** rows are avatar cards, so entries scan by initial
+  and tint as well as by name.
+- **Codes** stay large and readable, grouped as `123 456`, with a
+  countdown ring showing the time left in each 30-second window.
+- **Generator** puts the generated password in its own display card
+  above the controls.
+- **QR scanner** clips the camera preview to the extra-large shape
+  with a centred scan frame and a pill hint for manual entry.
+- **Settings** uses tinted cards, a segmented theme control, and an
+  auto-lock dropdown instead of full-page radio lists.
+- **Tab switches** animate with a direction-aware fade-and-slide
+  between the four bottom-navigation tabs.
 
 ## Features
 

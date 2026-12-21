@@ -1,5 +1,11 @@
 package com.krishna.vault.presentation.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Key
@@ -18,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 /**
  * Main shell after unlock. Bottom navigation — simple, like Google
@@ -37,7 +44,8 @@ fun MainScreen(
         bottomBar = {
             // M3 default pill indicator; tonal container to match the
             // expressive dynamic-colour theme.
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp) {
                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
                     icon = { Icon(Icons.Default.Key, null) }, label = { Text("Passwords") })
                 NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
@@ -49,13 +57,29 @@ fun MainScreen(
             }
         },
     ) { padding ->
-        when (tab) {
-            0 -> VaultHomeScreen(onOpen = onOpen, onAdd = onAdd,
-                modifier = Modifier.padding(padding))
-            1 -> AuthenticatorScreen(onScanQr = onScanQr, onAddManual = onAddTotp,
-                modifier = Modifier.padding(padding))
-            2 -> GeneratorScreen(onBack = null, modifier = Modifier.padding(padding))
-            else -> SettingsScreen(onBack = null, modifier = Modifier.padding(padding))
+        // Direction-aware fade + slide between tabs; tab state itself
+        // is unchanged, this only animates the swap.
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                if (targetState > initialState) {
+                    (slideInHorizontally { it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { -it / 4 } + fadeOut())
+                } else {
+                    (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { it / 4 } + fadeOut())
+                }
+            },
+            label = "tabSwitch",
+        ) { currentTab ->
+            when (currentTab) {
+                0 -> VaultHomeScreen(onOpen = onOpen, onAdd = onAdd,
+                    modifier = Modifier.padding(padding))
+                1 -> AuthenticatorScreen(onScanQr = onScanQr, onAddManual = onAddTotp,
+                    modifier = Modifier.padding(padding))
+                2 -> GeneratorScreen(onBack = null, modifier = Modifier.padding(padding))
+                else -> SettingsScreen(onBack = null, modifier = Modifier.padding(padding))
+            }
         }
     }
 }

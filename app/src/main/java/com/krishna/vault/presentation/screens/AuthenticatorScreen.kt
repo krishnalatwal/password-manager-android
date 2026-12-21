@@ -1,30 +1,37 @@
 package com.krishna.vault.presentation.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,19 +43,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.krishna.vault.core.security.Totp
 import com.krishna.vault.core.util.ClipboardHelper
 import com.krishna.vault.data.model.TotpAccount
+import com.krishna.vault.presentation.components.AvatarCircle
+import com.krishna.vault.presentation.components.EmptyState
 import com.krishna.vault.presentation.vault.TotpViewModel
 import kotlinx.coroutines.delay
 
 /**
- * Google Authenticator-style codes list: plain background, simple rows,
- * large monospace codes grouped as "123 456", one thin countdown bar.
- * Tap a code to copy it (auto-clears in 30s). No coloured cards.
+ * Expressive codes list: rounded tonal cards, large monospace codes
+ * grouped as "123 456", per-card circular countdown. Tap a card (or its
+ * copy button) to copy; auto-clears in 30s. Logic unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,52 +78,101 @@ fun AuthenticatorScreen(
     LaunchedEffect(Unit) { while (true) { viewModel.tick(); delay(1000) } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Authenticator") }) },
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("Authenticator") },
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = onScanQr) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR code")
-            }
+            ExtendedFloatingActionButton(
+                onClick = onScanQr,
+                icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR code") },
+                text = { Text("Scan") },
+            )
         },
     ) { padding ->
         Column(modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             val remaining = Totp.secondsRemaining(now)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
                 Text("Codes refresh in ${remaining}s",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onAddManual) { Text("Add manually") }
             }
-            LinearProgressIndicator(
-                progress = { remaining / 30f },
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.outlineVariant,
-            )
             if (accounts.isEmpty()) {
-                Text("No verification codes yet — tap the QR button to scan a setup code, or add one manually.",
-                    modifier = Modifier.padding(top = 24.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            LazyColumn {
-                items(accounts, key = { it.id }) { account ->
-                    val code = viewModel.codeFor(account, now)
-                    Column(Modifier.fillMaxWidth().clickable {
-                        ClipboardHelper.copyAndAutoClear(context, "Verification code", code.replace(" ", ""))
-                    }.padding(vertical = 12.dp)) {
-                        Text(account.issuer, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(account.accountName, style = MaterialTheme.typography.bodyMedium)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(Totp.format(code),
-                                fontFamily = FontFamily.Monospace, fontSize = 28.sp)
-                            IconButton(onClick = { toDelete = account }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete account")
+                EmptyState(
+                    icon = Icons.Default.QrCodeScanner,
+                    title = "No verification codes yet",
+                    hint = "Tap the QR button to scan a setup code, or add one manually.",
+                )
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                ) {
+                    items(accounts, key = { it.id }) { account ->
+                        val code = viewModel.codeFor(account, now)
+                        Card(
+                            onClick = {
+                                ClipboardHelper.copyAndAutoClear(context, "Verification code", code.replace(" ", ""))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                            modifier = Modifier.fillMaxWidth().animateItem(),
+                        ) {
+                            Column(Modifier.padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AvatarCircle(account.issuer)
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(account.issuer, style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(account.accountName, style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    IconButton(onClick = { toDelete = account }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete account",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                Row(Modifier.fillMaxWidth().padding(end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(Totp.format(code),
+                                        fontFamily = FontFamily.Monospace, fontSize = 32.sp,
+                                        fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                                        modifier = Modifier.weight(1f))
+                                    IconButton(onClick = {
+                                        ClipboardHelper.copyAndAutoClear(context, "Verification code", code.replace(" ", ""))
+                                    }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy code",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(
+                                            progress = { remaining / 30f },
+                                            modifier = Modifier.size(36.dp),
+                                            color = if (remaining <= 5) MaterialTheme.colorScheme.error
+                                                else MaterialTheme.colorScheme.primary,
+                                            strokeWidth = 4.dp,
+                                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        )
+                                        Text("$remaining", style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                         }
                     }
-                    HorizontalDivider()
                 }
             }
         }

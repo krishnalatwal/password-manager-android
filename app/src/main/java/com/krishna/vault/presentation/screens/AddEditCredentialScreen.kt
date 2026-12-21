@@ -4,10 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.krishna.vault.core.security.PasswordStrength
 import com.krishna.vault.data.model.Category
 import com.krishna.vault.data.model.VaultItem
+import com.krishna.vault.presentation.components.SectionTitle
 import com.krishna.vault.presentation.components.StrengthMeter
 import com.krishna.vault.presentation.vault.VaultViewModel
 
@@ -68,33 +74,55 @@ fun AddEditCredentialScreen(
         TopAppBar(title = { Text(if (id == 0L) "Add credential" else "Edit credential") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text("Title *") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(username, { username = it }, label = { Text("Username / email") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(password, { password = it }, label = { Text("Password *") }, modifier = Modifier.fillMaxWidth())
-            if (password.isNotEmpty()) StrengthMeter(PasswordStrength.evaluate(password))
-            OutlinedTextField(url, { url = it }, label = { Text("Website / URL") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-            ExposedDropdownMenuBox(expanded, { expanded = it }) {
-                OutlinedTextField(category.name, {}, readOnly = true, label = { Text("Category") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth())
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    Category.entries.forEach {
-                        DropdownMenuItem(text = { Text(it.name) }, onClick = { category = it; expanded = false })
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Login details.
+            FormCard {
+                SectionTitle("Login details")
+                OutlinedTextField(title, { title = it }, label = { Text("Title *") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(username, { username = it }, label = { Text("Username / email") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(password, { password = it }, label = { Text("Password *") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                if (password.isNotEmpty()) StrengthMeter(PasswordStrength.evaluate(password))
+            }
+
+            // Website, notes and category.
+            FormCard {
+                SectionTitle("Website & notes")
+                OutlinedTextField(url, { url = it }, label = { Text("Website / URL") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                ExposedDropdownMenuBox(expanded, { expanded = it }) {
+                    OutlinedTextField(category.name, {}, readOnly = true, label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.menuAnchor().fillMaxWidth())
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        Category.entries.forEach {
+                            DropdownMenuItem(text = { Text(it.name) }, onClick = { category = it; expanded = false })
+                        }
                     }
                 }
             }
-            Text("Verification code (optional)", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(totpIssuer, { totpIssuer = it }, label = { Text("Service (e.g. GitHub)") },
-                modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(totpSecret, { totpSecret = it }, label = { Text("TOTP secret key (optional)") },
-                modifier = Modifier.fillMaxWidth())
-            Text("If you paste the 2FA secret here, this login also shows a live code on its detail screen and in Codes.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            // Optional verification code.
+            FormCard {
+                SectionTitle("Verification code (optional)")
+                OutlinedTextField(totpIssuer, { totpIssuer = it }, label = { Text("Service (e.g. GitHub)") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(totpSecret, { totpSecret = it }, label = { Text("TOTP secret key (optional)") },
+                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                Text("If you paste the 2FA secret here, this login also shows a live code on its detail screen and in Codes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
             Button(
                 onClick = {
                     viewModel.saveItem(VaultItem(id = id, title = title, username = username,
@@ -103,8 +131,25 @@ fun AddEditCredentialScreen(
                     onSaved()
                 },
                 enabled = title.isNotBlank() && password.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
             ) { Text("Save") }
         }
+    }
+}
+
+/** Tonal grouped form card. */
+@Composable
+private fun FormCard(content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { content() }
     }
 }
