@@ -29,9 +29,14 @@ class MainActivity : FragmentActivity() {
             // auto-lock window; defaults apply until DataStore emits.
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val settings by settingsViewModel.settings.collectAsState()
+            val onboardingSeen by settingsViewModel.onboardingSeen.collectAsState()
             VaultTheme(theme = settings.theme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    VaultNavGraph(autoLockTimeoutMs = settings.autoLockTimeout.timeoutMs)
+                    VaultNavGraph(
+                        autoLockTimeoutMs = settings.autoLockTimeout.timeoutMs,
+                        onboardingSeen = onboardingSeen,
+                        onOnboardingFinished = settingsViewModel::setOnboardingSeen,
+                    )
                 }
             }
         }

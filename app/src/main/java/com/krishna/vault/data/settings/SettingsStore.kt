@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -43,6 +44,7 @@ class SettingsStore(context: Context) {
                 theme = VaultSettingsCodec.parseTheme(prefs[THEME_KEY]),
                 autoLockTimeout =
                     VaultSettingsCodec.parseAutoLockTimeout(prefs[AUTO_LOCK_MINUTES_KEY]),
+                onboardingSeen = prefs[ONBOARDING_SEEN_KEY] ?: false,
             )
         }
 
@@ -54,8 +56,13 @@ class SettingsStore(context: Context) {
         dataStore.edit { prefs -> prefs[AUTO_LOCK_MINUTES_KEY] = timeout.minutes }
     }
 
+    suspend fun setOnboardingSeen() {
+        dataStore.edit { prefs -> prefs[ONBOARDING_SEEN_KEY] = true }
+    }
+
     private companion object {
         val THEME_KEY = stringPreferencesKey("theme")
         val AUTO_LOCK_MINUTES_KEY = intPreferencesKey("auto_lock_minutes")
+        val ONBOARDING_SEEN_KEY = booleanPreferencesKey("onboarding_seen")
     }
 }

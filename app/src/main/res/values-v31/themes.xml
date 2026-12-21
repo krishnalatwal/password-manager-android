@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native splash (API 31+ platform attributes, no dependency):
+         palette background + shield icon, matching the Compose
+         splash that follows it. -->
+    <style name="Theme.Vault" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">#F4F7FB</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_shield</item>
+    </style>
+</resources>

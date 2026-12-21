@@ -58,6 +58,13 @@ dark mode), expressive rounded shapes (large 24dp, extra-large
 - **Per-row copy + snackbar** — copy buttons on rows and detail
   fields confirm with a snackbar ("Password copied — clears in
   30 seconds"), matching the clipboard auto-clear.
+- **Splash + onboarding** — a native splash (API 31+ theme
+  attributes, palette background + shield) hands off to a brief
+  branded Compose splash, then three first-launch continuation
+  pages (protected passwords, codes in one place, generate &
+  back up) with dots, Skip, and Continue. Onboarding shows once
+  (DataStore flag) and always before unlock; later launches go
+  splash → unlock.
 - **Unlock** opens on a gradient hero treatment instead of a bare
   form.
 - **Codes** stay large and readable, grouped as `123 456`, with a

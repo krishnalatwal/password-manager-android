@@ -3,6 +3,7 @@ package com.krishna.vault.presentation.navigation
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +23,14 @@ import com.krishna.vault.presentation.screens.AddEditCredentialScreen
 import com.krishna.vault.presentation.screens.AddTotpScreen
 import com.krishna.vault.presentation.screens.CredentialDetailScreen
 import com.krishna.vault.presentation.screens.MainScreen
+import com.krishna.vault.presentation.screens.OnboardingScreen
+import com.krishna.vault.presentation.screens.SplashScreen
 import com.krishna.vault.presentation.screens.QrScannerScreen
 import com.krishna.vault.presentation.screens.UnlockScreen
 
 object Routes {
+    const val SPLASH = "splash"
+    const val ONBOARDING = "onboarding"
     const val UNLOCK = "unlock"
     const val MAIN = "main"
     const val DETAIL = "detail/{id}"
@@ -52,7 +57,12 @@ object Routes {
  * backgrounded, the app restarts on the unlock screen anyway.
  */
 @Composable
-fun VaultNavGraph(autoLockTimeoutMs: Long = AutoLockPolicy.TIMEOUT_MS) {
+fun VaultNavGraph(
+    autoLockTimeoutMs: Long = AutoLockPolicy.TIMEOUT_MS,
+    // Null until DataStore emits; splash waits rather than guessing.
+    onboardingSeen: Boolean? = null,
+    onOnboardingFinished: () -> Unit = {},
+) {
     val nav = rememberNavController()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -69,7 +79,10 @@ fun VaultNavGraph(autoLockTimeoutMs: Long = AutoLockPolicy.TIMEOUT_MS) {
                         timeoutMs = autoLockTimeoutMs,
                     )
                     backgroundedAtMs = null
-                    if (shouldLock && nav.currentDestination?.route != Routes.UNLOCK) {
+                    val route = nav.currentDestination?.route
+                    if (shouldLock && route != Routes.UNLOCK &&
+                        route != Routes.SPLASH && route != Routes.ONBOARDING
+                    ) {
                         // A secret copied just before backgrounding
                         // should not outlive the lock; clearIfOurs
                         // leaves anything copied after us alone.
@@ -88,7 +101,30 @@ fun VaultNavGraph(autoLockTimeoutMs: Long = AutoLockPolicy.TIMEOUT_MS) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    NavHost(navController = nav, startDestination = Routes.UNLOCK) {
+    NavHost(navController = nav, startDestination = Routes.SPLASH) {
+        composable(Routes.SPLASH) {
+            // Brief branded splash; route once onboarding state is
+            // known. First launch goes through onboarding, every
+            // later launch (and every auto-lock) goes to unlock.
+            LaunchedEffect(onboardingSeen) {
+                kotlinx.coroutines.delay(900)
+                val seen = onboardingSeen ?: return@LaunchedEffect
+                nav.navigate(if (seen) Routes.UNLOCK else Routes.ONBOARDING) {
+                    popUpTo(Routes.SPLASH) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            SplashScreen()
+        }
+        composable(Routes.ONBOARDING) {
+            OnboardingScreen(onFinished = {
+                onOnboardingFinished()
+                nav.navigate(Routes.UNLOCK) {
+                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                    launchSingleTop = true
+                }
+            })
+        }
         composable(Routes.UNLOCK) {
             UnlockScreen(onUnlocked = { nav.navigate(Routes.MAIN) { popUpTo(Routes.UNLOCK) { inclusive = true } } })
         }

@@ -30,6 +30,9 @@ enum class AutoLockTimeout(val minutes: Int, val label: String) {
 data class VaultSettings(
     val theme: AppTheme = AppTheme.SYSTEM,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,
+    // First-launch onboarding (splash -> onboarding -> unlock).
+    // Existing installs see it once after updating, then never again.
+    val onboardingSeen: Boolean = false,
 )
 
 /**
