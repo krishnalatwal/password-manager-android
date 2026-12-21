@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -38,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +59,7 @@ import com.krishna.vault.presentation.components.AvatarCircle
 import com.krishna.vault.presentation.components.EmptyState
 import com.krishna.vault.presentation.vault.TotpViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Expressive codes list: rounded tonal cards, large monospace codes
@@ -72,12 +77,22 @@ fun AuthenticatorScreen(
     val accounts by viewModel.accounts.collectAsState()
     val now by viewModel.nowMillis.collectAsState()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var toDelete by remember { mutableStateOf<TotpAccount?>(null) }
+
+    fun copyCode(code: String) {
+        ClipboardHelper.copyAndAutoClear(context, "Verification code", code.replace(" ", ""))
+        scope.launch {
+            snackbarHostState.showSnackbar("Code copied — clears in 30 seconds")
+        }
+    }
 
     // Refresh the codes once a second so they roll over on time.
     LaunchedEffect(Unit) { while (true) { viewModel.tick(); delay(1000) } }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             LargeTopAppBar(
                 title = { Text("Authenticator") },
@@ -96,12 +111,49 @@ fun AuthenticatorScreen(
     ) { padding ->
         Column(modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             val remaining = Totp.secondsRemaining(now)
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+            // Summary strip, mirroring the Passwords health strip in
+            // the secondary tonal family: countdown ring + code count
+            // + next-refresh line.
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { remaining / 30f },
+                            modifier = Modifier.size(48.dp),
+                            color = if (remaining <= 5) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.secondary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            strokeWidth = 5.dp,
+                        )
+                        Text("${remaining}s",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${accounts.size} code${if (accounts.size == 1) "" else "s"}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold)
+                        Text("Next refresh in ${remaining}s",
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Icon(Icons.Default.Timer, contentDescription = null,
+                        modifier = Modifier.size(22.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("Codes refresh in ${remaining}s",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onAddManual) { Text("Add manually") }
             }
             if (accounts.isEmpty()) {
@@ -118,9 +170,7 @@ fun AuthenticatorScreen(
                     items(accounts, key = { it.id }) { account ->
                         val code = viewModel.codeFor(account, now)
                         Card(
-                            onClick = {
-                                ClipboardHelper.copyAndAutoClear(context, "Verification code", code.replace(" ", ""))
-                            },
+                            onClick = { copyCode(code) },
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -150,9 +200,7 @@ fun AuthenticatorScreen(
                                         fontFamily = FontFamily.Monospace, fontSize = 32.sp,
                                         fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
                                         modifier = Modifier.weight(1f))
-                                    IconButton(onClick = {
-                                        ClipboardHelper.copyAndAutoClear(context, "Verification code", code.replace(" ", ""))
-                                    }) {
+                                    IconButton(onClick = { copyCode(code) }) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = "Copy code",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }

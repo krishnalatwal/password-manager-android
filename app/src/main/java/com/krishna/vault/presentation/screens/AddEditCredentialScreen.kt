@@ -1,15 +1,23 @@
 package com.krishna.vault.presentation.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,13 +33,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.krishna.vault.core.security.PasswordStrength
@@ -72,15 +85,54 @@ fun AddEditCredentialScreen(
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(if (id == 0L) "Add credential" else "Edit credential") },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+            ),
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } })
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Header strip, same language as the Passwords summary strip.
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Key, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(24.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (id == 0L) "New login" else "Edit login",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold)
+                        Text("Stored encrypted on this device",
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
             // Login details.
-            FormCard {
+            FormCard(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
                 SectionTitle("Login details")
                 OutlinedTextField(title, { title = it }, label = { Text("Title *") },
                     shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
@@ -92,7 +144,10 @@ fun AddEditCredentialScreen(
             }
 
             // Website, notes and category.
-            FormCard {
+            FormCard(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ) {
                 SectionTitle("Website & notes")
                 OutlinedTextField(url, { url = it }, label = { Text("Website / URL") },
                     shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
@@ -112,15 +167,17 @@ fun AddEditCredentialScreen(
             }
 
             // Optional verification code.
-            FormCard {
+            FormCard(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
                 SectionTitle("Verification code (optional)")
                 OutlinedTextField(totpIssuer, { totpIssuer = it }, label = { Text("Service (e.g. GitHub)") },
                     shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(totpSecret, { totpSecret = it }, label = { Text("TOTP secret key (optional)") },
                     shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
                 Text("If you paste the 2FA secret here, this login also shows a live code on its detail screen and in Codes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.bodySmall)
             }
 
             Button(
@@ -131,24 +188,30 @@ fun AddEditCredentialScreen(
                     onSaved()
                 },
                 enabled = title.isNotBlank() && password.isNotBlank(),
+                shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) { Text("Save") }
         }
     }
 }
 
-/** Tonal grouped form card. */
+/** Tinted grouped form card, Settings-style container rotation. */
 @Composable
-private fun FormCard(content: @Composable () -> Unit) {
+private fun FormCard(
+    containerColor: Color,
+    contentColor: Color,
+    content: @Composable () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = containerColor,
+            contentColor = contentColor,
         ),
     ) {
         Column(
-            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { content() }
     }

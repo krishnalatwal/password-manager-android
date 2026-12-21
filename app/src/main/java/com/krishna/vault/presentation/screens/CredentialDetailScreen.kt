@@ -28,15 +28,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +56,7 @@ import com.krishna.vault.core.util.ClipboardHelper
 import com.krishna.vault.presentation.components.AvatarCircle
 import com.krishna.vault.presentation.vault.DetailViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,10 +69,24 @@ fun CredentialDetailScreen(
     var showPassword by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    // Same copy confirmation as the Passwords rows.
+    fun copy(label: String, value: String) {
+        ClipboardHelper.copyAndAutoClear(context, label, value)
+        scope.launch {
+            snackbarHostState.showSnackbar("$label copied — clears in 30 seconds")
+        }
+    }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
-    Scaffold(topBar = {
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
         TopAppBar(title = { Text(item?.title ?: "Credential") },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+            ),
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } },
             actions = {
                 IconButton(onClick = { onEdit(id) }) { Icon(Icons.Default.Edit, null) }
@@ -76,7 +95,7 @@ fun CredentialDetailScreen(
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val current = item
@@ -93,7 +112,7 @@ fun CredentialDetailScreen(
                     ),
                 ) {
                     Row(
-                        Modifier.padding(20.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AvatarCircle(current.title, size = 56.dp)
@@ -124,9 +143,10 @@ fun CredentialDetailScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = {
-                            ClipboardHelper.copyAndAutoClear(context, "Username", current.username)
-                        }) { Icon(Icons.Default.ContentCopy, null) }
+                        IconButton(onClick = { copy("Username", current.username) }) {
+                            Icon(Icons.Default.ContentCopy, "Copy username",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
 
@@ -141,11 +161,13 @@ fun CredentialDetailScreen(
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, null)
+                            Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = {
-                            ClipboardHelper.copyAndAutoClear(context, "Password", current.password)
-                        }) { Icon(Icons.Default.ContentCopy, null) }
+                        IconButton(onClick = { copy("Password", current.password) }) {
+                            Icon(Icons.Default.ContentCopy, "Copy password",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
 
@@ -178,7 +200,7 @@ fun CredentialDetailScreen(
                         ),
                     ) {
                         Column(
-                            Modifier.padding(20.dp),
+                            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
@@ -195,9 +217,10 @@ fun CredentialDetailScreen(
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     modifier = Modifier.weight(1f),
                                 )
-                                IconButton(onClick = {
-                                    ClipboardHelper.copyAndAutoClear(context, "Verification code", code)
-                                }) { Icon(Icons.Default.ContentCopy, null) }
+                                IconButton(onClick = { copy("Verification code", code) }) {
+                                    Icon(Icons.Default.ContentCopy, "Copy verification code",
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                                }
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +267,7 @@ private fun FieldCard(content: @Composable () -> Unit) {
         ),
     ) {
         Column(
-            Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) { content() }
     }

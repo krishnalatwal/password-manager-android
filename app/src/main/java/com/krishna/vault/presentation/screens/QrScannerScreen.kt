@@ -12,10 +12,13 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,19 +81,31 @@ fun QrScannerScreen(
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Scan QR code") },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+            ),
             navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Default.ArrowBack, null) } })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Point the camera at the QR code shown by the service.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Point the camera at the QR code shown by the service.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f))
+                }
             }
             error?.let {
                 Surface(
@@ -145,18 +161,25 @@ fun QrScannerScreen(
                     }, modifier = Modifier.fillMaxSize())
                     // Scan-frame guide only — no clickable, so it never
                     // consumes touches meant for the preview below.
-                    Box(Modifier.size(240.dp).align(Alignment.Center)
-                        .border(3.dp, MaterialTheme.colorScheme.primary,
-                            RoundedCornerShape(32.dp)))
+                    Box(Modifier.size(252.dp).align(Alignment.Center)
+                        .border(2.dp,
+                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                            RoundedCornerShape(36.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(240.dp)
+                            .border(3.dp, MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(32.dp)))
+                    }
                     Surface(
+                        onClick = onManualEntry,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         shape = CircleShape,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
                     ) {
-                        Text("Or enter the secret key manually instead.",
+                        Text("Enter secret key manually",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                     }
                 }
             } else {

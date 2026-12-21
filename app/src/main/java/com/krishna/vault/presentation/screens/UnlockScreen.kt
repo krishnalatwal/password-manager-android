@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +46,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.krishna.vault.core.security.BiometricHelper
 import com.krishna.vault.presentation.vault.UnlockViewModel
 
-/** Expressive unlock hero: shield in a tonal rounded tile, filled tonal
- *  password field, full-width actions. Logic unchanged. */
+/** Expressive unlock hero: subtle primary-to-secondary vertical
+ *  gradient, shield in a tonal rounded tile, pill tonal password
+ *  field and pill full-width actions. Logic unchanged. */
 @Composable
 fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewModel()) {
     var password by remember { mutableStateOf("") }
@@ -53,16 +56,30 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
     val context = LocalContext.current
     val activity = context as? FragmentActivity
 
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    MaterialTheme.colorScheme.background,
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                )
+            )
+        )
+    ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
+        // surfaceContainerLowest (not primaryContainer) so the tile
+        // stays readable against the primary-tinted gradient top;
+        // primary icon tint contrasts on it in both themes.
         Box(
             Modifier.size(96.dp)
                 .clip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(24.dp))
         Text("Vault", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
@@ -80,7 +97,7 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
             isError = error != null,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            shape = MaterialTheme.shapes.large,
+            shape = CircleShape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -99,7 +116,7 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
         }
         Spacer(Modifier.height(20.dp))
         Button(onClick = { if (viewModel.submitMasterPassword(password)) onUnlocked() },
-            shape = MaterialTheme.shapes.large,
+            shape = CircleShape,
             modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Text(if (viewModel.isMasterPasswordSet) "Unlock" else "Create vault",
                 style = MaterialTheme.typography.titleMedium)
@@ -108,7 +125,7 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(onClick = {
                 BiometricHelper.authenticate(activity, onUnlocked) { /* error shown via fallback */ }
-            }, shape = MaterialTheme.shapes.large,
+            }, shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Icon(Icons.Default.Fingerprint, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -119,5 +136,6 @@ fun UnlockScreen(onUnlocked: () -> Unit, viewModel: UnlockViewModel = hiltViewMo
             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 28.dp))
+    }
     }
 }

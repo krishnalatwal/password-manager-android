@@ -33,28 +33,42 @@ Floating pill bottom navigation: Passwords | Codes | Generator | Settings.
 
 ## Design — Material 3 Expressive
 
-The whole app got a 2026 expressive refresh — every screen, not just
-Settings. A curated soothing blue-teal-lavender palette (deep blue
-`#2F5DA3`, teal and soft lavender containers on a blue-tinted
-off-white; deep navy-slate in dark mode), expressive rounded shapes
-(large 24dp, extra-large 32dp), bolder headline type, and compact
-components throughout:
+The whole app uses one expressive design language (approved
+2026-12-21), not just Settings. A curated soothing
+blue-teal-lavender palette (deep blue `#2F5DA3`, teal and soft
+lavender containers on a blue-tinted off-white; deep navy-slate in
+dark mode), expressive rounded shapes (large 24dp, extra-large
+32dp), bolder headline type, and pill buttons throughout:
 
-- **Unlock** opens on a hero treatment instead of a bare form.
-- **Passwords** opens with a health summary strip (total, weak or
-  reused count, healthy-ratio ring); rows are avatar cards with a
-  per-row copy button, so entries scan by initial and tint.
-- **Codes** stay large and readable, grouped as `123 456`, with a
-  countdown ring showing the time left in each 30-second window.
-- **Generator** puts the generated password in its own display card
-  above the controls.
-- **QR scanner** clips the camera preview to the extra-large shape
-  with a centred scan frame and a pill hint for manual entry.
-- **Settings** uses tinted cards, a segmented theme control, and an
-  auto-lock dropdown instead of full-page radio lists.
-- **Bottom navigation** is a floating pill bar detached from the
+- **Floating pill navigation** — the bottom bar is detached from the
   screen edges, with an animated selected pill; tab switches use a
   direction-aware fade-and-slide.
+- **Summary strips** — Passwords opens with a primary-container
+  health strip (total, weak or reused count, healthy-ratio ring);
+  Codes opens with a refresh strip counting down the current
+  30-second window. Detail and form screens carry the same strip
+  treatment as a header card.
+- **Grouped tinted cards** — content sits in rounded
+  `surfaceContainerLow` cards, with primary / secondary / tertiary
+  container tints rotating through grouped sections (Settings,
+  forms) and matching on-container content colours.
+- **Avatar rotation** — list rows lead with a circular initial
+  avatar tinted from the blue / teal / lavender container rotation,
+  so entries scan by initial and tint.
+- **Per-row copy + snackbar** — copy buttons on rows and detail
+  fields confirm with a snackbar ("Password copied — clears in
+  30 seconds"), matching the clipboard auto-clear.
+- **Unlock** opens on a gradient hero treatment instead of a bare
+  form.
+- **Codes** stay large and readable, grouped as `123 456`, with a
+  countdown ring showing the time left in each window.
+- **Generator** puts the generated password in its own display card
+  above the controls, with pill buttons for copy and regenerate.
+- **QR scanner** clips the camera preview to the extra-large shape
+  with a centred scan frame, a tinted hint card, and a tappable
+  pill for manual entry.
+- **Settings** uses tinted cards, a segmented theme control, and an
+  auto-lock dropdown instead of full-page radio lists.
 
 ## Features
 

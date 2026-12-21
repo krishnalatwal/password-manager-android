@@ -25,16 +25,21 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +51,7 @@ import com.krishna.vault.core.util.ClipboardHelper
 import com.krishna.vault.presentation.components.SectionTitle
 import com.krishna.vault.presentation.components.StrengthMeter
 import com.krishna.vault.presentation.vault.GeneratorViewModel
+import kotlinx.coroutines.launch
 
 /** Generator as a tab: no back button when onBack is null. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,13 +64,24 @@ fun GeneratorScreen(
     val password by viewModel.password.collectAsState()
     val options by viewModel.options.collectAsState()
     val context = LocalContext.current
-    Scaffold(modifier = modifier, topBar = {
-        TopAppBar(title = { Text("Generator") },
-            navigationIcon = {
-                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
-            },
-            actions = { IconButton(onClick = viewModel::regenerate) { Icon(Icons.Default.Refresh, null) } })
-    }) { padding ->
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("Generator") },
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
+                },
+                actions = { IconButton(onClick = viewModel::regenerate) { Icon(Icons.Default.Refresh, null) } },
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -101,29 +118,43 @@ fun GeneratorScreen(
                 }
             }
 
-            Button(
-                onClick = { ClipboardHelper.copyAndAutoClear(context, "Generated password", password) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Default.ContentCopy, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Copy (auto-clears in 30s)")
-            }
-            FilledTonalButton(
-                onClick = viewModel::regenerate,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Icon(Icons.Default.Refresh, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Regenerate")
+                Button(
+                    onClick = {
+                        ClipboardHelper.copyAndAutoClear(context, "Generated password", password)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Password copied — clears in 30 seconds")
+                        }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
+                    Icon(Icons.Default.ContentCopy, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Copy")
+                }
+                FilledTonalButton(
+                    onClick = viewModel::regenerate,
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
+                    Icon(Icons.Default.Refresh, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Regenerate")
+                }
             }
 
-            // Length.
+            // Length — secondary tonal card, like the Codes strip.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
             ) {
                 Column(
@@ -141,8 +172,8 @@ fun GeneratorScreen(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ) {
                             Text(
                                 "${options.length}",
@@ -158,13 +189,14 @@ fun GeneratorScreen(
                 }
             }
 
-            // Character options.
+            // Character options — tertiary tonal card.
             SectionTitle("Include")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ),
             ) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -194,7 +226,8 @@ fun GeneratorScreen(
                             })
                         }
                         if (index < optionRows.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
                 }
