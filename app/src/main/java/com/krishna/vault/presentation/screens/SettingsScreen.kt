@@ -2,7 +2,6 @@ package com.krishna.vault.presentation.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,13 +13,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -44,7 +49,12 @@ import com.krishna.vault.presentation.vault.VaultViewModel
 
 private enum class BackupDialogMode { EXPORT, IMPORT }
 
-/** Settings as a tab: no back button when onBack is null. Plain text rows. */
+/**
+ * Settings as a tab: no back button when onBack is null.
+ * Compact Material 3 Expressive layout — each section is a rounded
+ * card; theme is a segmented control and auto-lock a chip row, so
+ * the whole screen fits without scrolling on most phones.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -106,57 +116,95 @@ fun SettingsScreen(
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
             })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Appearance", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Theme")
-            for (theme in AppTheme.entries) {
-                SettingRadioRow(
-                    label = when (theme) {
-                        AppTheme.SYSTEM -> "System"
-                        AppTheme.LIGHT -> "Light"
-                        AppTheme.DARK -> "Dark"
-                    },
-                    selected = settings.theme == theme,
-                    onSelect = { settingsViewModel.setTheme(theme) },
+        Column(
+            Modifier.padding(padding).fillMaxSize()
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SettingsCard(title = "Appearance") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    AppTheme.entries.forEachIndexed { index, theme ->
+                        SegmentedButton(
+                            selected = settings.theme == theme,
+                            onClick = { settingsViewModel.setTheme(theme) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = AppTheme.entries.size,
+                            ),
+                            label = {
+                                Text(
+                                    when (theme) {
+                                        AppTheme.SYSTEM -> "System"
+                                        AppTheme.LIGHT -> "Light"
+                                        AppTheme.DARK -> "Dark"
+                                    }
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            SettingsCard(title = "Security") {
+                Text(
+                    "Auto-lock after this long in the background:",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (timeout in AutoLockTimeout.entries) {
+                        FilterChip(
+                            selected = settings.autoLockTimeout == timeout,
+                            onClick = { settingsViewModel.setAutoLockTimeout(timeout) },
+                            label = { Text(timeout.label) },
+                        )
+                    }
+                }
+                Text(
+                    "Clipboard auto-clears 30 seconds after copying. " +
+                        "Biometric unlock is on if your device supports it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text("Security", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Auto-lock: the vault locks after this long in the background and asks for your master password or biometrics again.")
-            for (timeout in AutoLockTimeout.entries) {
-                SettingRadioRow(
-                    label = timeout.label,
-                    selected = settings.autoLockTimeout == timeout,
-                    onSelect = { settingsViewModel.setAutoLockTimeout(timeout) },
+            SettingsCard(title = "Authenticator backup") {
+                Text(
+                    "Export saves all your verification codes to one encrypted file, protected by a passphrase you choose. Import restores them — accounts already in the vault are skipped, never duplicated.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            totpViewModel.clearBackupMessage(); localMessage = null
+                            backupMode = BackupDialogMode.EXPORT
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Export") }
+                    OutlinedButton(
+                        onClick = {
+                            totpViewModel.clearBackupMessage(); localMessage = null
+                            backupMode = BackupDialogMode.IMPORT
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Import") }
+                }
+                val message = backupMessage ?: localMessage
+                if (message != null) {
+                    Text(message, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = {
+                        totpViewModel.clearBackupMessage(); localMessage = null
+                    }) { Text("Dismiss") }
+                }
             }
-            Text("Clipboard: auto-clears 30 seconds after copying a password or code.")
-            Text("Biometric unlock: on (if your device supports it).")
-            Text("Authenticator backup", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Export saves all your verification codes to one encrypted file, protected by a passphrase you choose. Import restores them — accounts already in the vault are skipped, never duplicated.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = {
-                totpViewModel.clearBackupMessage(); localMessage = null
-                backupMode = BackupDialogMode.EXPORT
-            }) { Text("Export authenticator backup") }
-            TextButton(onClick = {
-                totpViewModel.clearBackupMessage(); localMessage = null
-                backupMode = BackupDialogMode.IMPORT
-            }) { Text("Import authenticator backup") }
-            val message = backupMessage ?: localMessage
-            if (message != null) {
-                Text(message, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = {
-                    totpViewModel.clearBackupMessage(); localMessage = null
-                }) { Text("Dismiss") }
+            TextButton(onClick = { confirmClear = true }) {
+                Text("Clear all vault data", color = MaterialTheme.colorScheme.error)
             }
-            TextButton(onClick = { confirmClear = true }) { Text("Clear all vault data") }
             Text("Your vault is encrypted with SQLCipher; the key lives in the Android Keystore via EncryptedSharedPreferences. See README > Security.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -214,14 +262,22 @@ fun SettingsScreen(
     }
 }
 
-/** One selectable setting value: radio + label, whole row tappable. */
+/** One compact settings section: rounded card, title, then content. */
 @Composable
-private fun SettingRadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
     ) {
-        RadioButton(selected = selected, onClick = onSelect)
-        Text(label, modifier = Modifier.padding(start = 8.dp))
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
     }
 }

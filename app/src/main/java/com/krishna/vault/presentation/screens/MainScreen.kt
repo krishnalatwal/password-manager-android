@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -34,7 +35,9 @@ fun MainScreen(
     var tab by remember { mutableIntStateOf(0) }
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            // M3 default pill indicator; tonal container to match the
+            // expressive dynamic-colour theme.
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
                     icon = { Icon(Icons.Default.Key, null) }, label = { Text("Passwords") })
                 NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
